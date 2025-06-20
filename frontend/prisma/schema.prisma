@@ -1,0 +1,75 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  Manager
+  Technician
+}
+
+enum JobStatus {
+  Created
+  InProgress
+  Completed
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  userId       String?
+  name         String
+  username     String   @unique
+  password     String
+  email        String?
+  phone        String?
+  role         Role
+  skillLevel   Int      @default(1)
+  availability String   @default("Available")
+  expertise    String[]
+  tasks        Task[]   @relation("AssignedTasks")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
+
+model JobCard {
+  id             Int       @id @default(autoincrement())
+  customerName   String
+  customerPhone  String
+  carDetails     String
+  carNumber      String
+  status         JobStatus @default(Created)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  tasks          Task[]
+
+  @@map("job_cards")
+}
+
+model Task {
+  id           Int      @id @default(autoincrement())
+  taskId       String?
+  name         String
+  description  String?
+  isSelected   Boolean  @default(true)
+  isCompleted  Boolean  @default(false)
+  startTime    DateTime?
+  endTime      DateTime?
+  duration     Int?
+  jobCardId    Int
+  jobCard      JobCard  @relation(fields: [jobCardId], references: [id], onDelete: Cascade)
+  technicianId Int?
+  technician   User?    @relation("AssignedTasks", fields: [technicianId], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("tasks")
+}
