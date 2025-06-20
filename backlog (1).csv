@@ -1,0 +1,5 @@
+Job_Card_ID,Job_ID,Task_ID,Task_Name,Car_Owner,Vehicle_Number,Car_Make,Duration_mins,Sequence,Registered_Time,Reason_Unscheduled
+2,J2,J2T4,Polishing & Finishing,John,AFT3007,BMW,150,4,12:04,"Resource constraints, registered time conflict, or Job Card overlap prevention"
+3,J1,J1T1,Engine Oil & Filter Change,Sam,AFT3008,Audi,30,1,16:21,"Resource constraints, registered time conflict, or Job Card overlap prevention"
+3,J1,J1T2,Fluid Level Check & Top-up,Sam,AFT3008,Audi,15,2,16:21,"Resource constraints, registered time conflict, or Job Card overlap prevention"
+3,J1,J1T3,Tire Pressure Check & Rotation,Sam,AFT3008,Audi,20,3,16:21,"Resource constraints, registered time conflict, or Job Card overlap prevention"

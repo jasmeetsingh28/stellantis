@@ -1,0 +1,16 @@
+Job Name,Task,Sequence,Duration (mins),Complexity (1-5),Task_Id
+Minor Service,Engine Oil & Filter Change,1,30,2,J1T1
+,Fluid Level Check & Top-up,2,15,1,J1T2
+,Tire Pressure Check & Rotation,3,20,2,J1T3
+,General Vehicle Inspection,4,25,3,J1T4
+,Air Filter & Cabin Filter Inspection/Cleaning,5,15,2,J1T5
+Denting & Painting,Dent Assessment & Preparation,1,45,3,J2T1
+,Dent Removal,2,120,4,J2T2
+,Surface Preparation for Paint,3,90,3,J2T3
+,Painting & Clear Coat Application,4,150,5,J2T4
+,Polishing & Finishing,5,60,3,J2T5
+Wheel Alignment,Pre-Alignment Inspection,1,20,3,J3T1
+,Vehicle Setup on Alignment Rack,2,15,2,J3T2
+,Alignment Measurement,3,10,3,J3T3
+,"Adjust Camber, Caster, and Toe",4,40,4,J3T4
+,Road Test & Final Check,5,15,2,J3T5
