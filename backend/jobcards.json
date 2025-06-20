@@ -1,0 +1,42 @@
+[
+    {
+        "id": 7,
+        "customerName": "Tommy",
+        "carDetails": "Ford",
+        "createdAt": "2025-06-20T09:00:00Z",
+        "tasks": [
+            {"id": 69, "name": "Road Test & Final Check", "isSelected": true},
+            {"id": 64, "name": "Engine Oil & Filter Change", "isSelected": true},
+            {"id": 65, "name": "Fluid Level Check & Top-up", "isSelected": true},
+            {"id": 66, "name": "Tire Pressure Check & Rotation", "isSelected": true},
+            {"id": 70, "name": "Polishing & Finishing", "isSelected": true},
+            {"id": 67, "name": "General Vehicle Inspection", "isSelected": true},
+            {"id": 68, "name": "Air Filter & Cabin Filter Inspection/Cleaning", "isSelected": true}
+        ]
+    },
+    {
+        "id": 6,
+        "customerName": "Niket",
+        "carDetails": "Audi",
+        "createdAt": "2025-06-20T10:00:00Z",
+        "tasks": [
+            {"id": 63, "name": "Check alternator", "isSelected": true},
+            {"id": 55, "name": "Tire Pressure Check & Rotation", "isSelected": true},
+            {"id": 57, "name": "Adjust Camber, Caster, and Toe", "isSelected": true},
+            {"id": 59, "name": "Wash exterior", "isSelected": true}
+        ]
+    },
+    {
+        "id": 5,
+        "customerName": "Vineet",
+        "carDetails": "Ferrari",
+        "createdAt": "2025-06-20T11:00:00Z",
+        "tasks": [
+            {"id": 50, "name": "Engine Oil & Filter Change", "isSelected": true},
+            {"id": 51, "name": "Air Filter & Cabin Filter Inspection/Cleaning", "isSelected": true},
+            {"id": 52, "name": "Fluid Level Check & Top-up", "isSelected": true},
+            {"id": 53, "name": "General Vehicle Inspection", "isSelected": true},
+            {"id": 54, "name": "Test battery voltage", "isSelected": true}
+        ]
+    }
+]
