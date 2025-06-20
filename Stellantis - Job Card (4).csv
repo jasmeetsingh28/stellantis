@@ -1,0 +1,15 @@
+Car owner name,vehicle number,carmake ,registered_time,Task_Id,Task Name,Job Card Id
+Bill,AFT3006,Ferrari,09:12:21,J1T1,Engine Oil & Filter Change,1
+Bill,AFT3006,Ferrari,09:12:21,J1T2,Fluid Level Check & Top-up,1
+Bill,AFT3006,Ferrari,09:12:21,J1T4,General Vehicle Inspection,1
+Bill,AFT3006,Ferrari,09:12:21,J1T3,Tire Pressure Check & Rotation,1
+Bill,AFT3006,Ferrari,09:12:21,J1T6,Dent Assessment & Preparation,1
+Bill,AFT3006,Ferrari,09:12:21,J1T5,Air Filter & Cabin Filter Inspection/Cleaning,1
+John,AFT3007,BMW,12:04:41,J2T3,Painting & Clear Coat Application,2
+John,AFT3007,BMW,12:04:41,J2T2,Surface Preparation for Paint,2
+John,AFT3007,BMW,12:04:41,J2T1,Dent Removal,2
+John,AFT3007,BMW,12:04:41,J2T4,Polishing & Finishing,2
+Sam,AFT3008,Audi,16:21:21,J3T1,Pre-Alignment Inspection,3
+Sam,AFT3008,Audi,16:21:21,J1T3,Tire Pressure Check & Rotation,3
+Sam,AFT3008,Audi,16:21:21,J1T2,Fluid Level Check & Top-up,3
+Sam,AFT3008,Audi,16:21:21,J1T1,Engine Oil & Filter Change,3
