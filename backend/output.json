@@ -1,0 +1,209 @@
+{
+    "summary": {
+        "tasks_scheduled": 20,
+        "tasks_backlogged": 0
+    },
+    "optimized_schedule": [
+        {
+            "Job Card No": "1",
+            "Job Name": "Minor Service",
+            "Task": "Engine Oil & Filter Change",
+            "Technician Name": "Jack Green",
+            "Technician ID": "T010",
+            "Start Time": "2025-06-20 10:30:00",
+            "End Time": "2025-06-20 11:00:00",
+            "Duration (Minutes)": 30
+        },
+        {
+            "Job Card No": "1",
+            "Job Name": "Minor Service",
+            "Task": "Fluid Level Check & Top-up",
+            "Technician Name": "Mia Wright",
+            "Technician ID": "T013",
+            "Start Time": "2025-06-20 11:00:00",
+            "End Time": "2025-06-20 11:15:00",
+            "Duration (Minutes)": 15
+        },
+        {
+            "Job Card No": "1",
+            "Job Name": "Minor Service",
+            "Task": "Tire Pressure Check & Rotation",
+            "Technician Name": "Frank White",
+            "Technician ID": "T006",
+            "Start Time": "2025-06-20 11:15:00",
+            "End Time": "2025-06-20 11:35:00",
+            "Duration (Minutes)": 20
+        },
+        {
+            "Job Card No": "1",
+            "Job Name": "Minor Service",
+            "Task": "General Vehicle Inspection",
+            "Technician Name": "Jack Green",
+            "Technician ID": "T010",
+            "Start Time": "2025-06-20 11:45:00",
+            "End Time": "2025-06-20 12:10:00",
+            "Duration (Minutes)": 25
+        },
+        {
+            "Job Card No": "1",
+            "Job Name": "Minor Service",
+            "Task": "Air Filter & Cabin Filter Inspection/Cleaning",
+            "Technician Name": "Tina Clark",
+            "Technician ID": "T020",
+            "Start Time": "2025-06-20 18:30:00",
+            "End Time": "2025-06-20 18:45:00",
+            "Duration (Minutes)": 15
+        },
+        {
+            "Job Card No": "2",
+            "Job Name": "Denting & Painting",
+            "Task": "Dent Assessment & Preparation",
+            "Technician Name": "Frank White",
+            "Technician ID": "T006",
+            "Start Time": "2025-06-20 12:15:00",
+            "End Time": "2025-06-20 13:00:00",
+            "Duration (Minutes)": 45
+        },
+        {
+            "Job Card No": "2",
+            "Job Name": "Denting & Painting",
+            "Task": "Dent Removal",
+            "Technician Name": "Jack Green",
+            "Technician ID": "T010",
+            "Start Time": "2025-06-20 13:00:00",
+            "End Time": "2025-06-20 15:00:00",
+            "Duration (Minutes)": 120
+        },
+        {
+            "Job Card No": "2",
+            "Job Name": "Denting & Painting",
+            "Task": "Surface Preparation for Paint",
+            "Technician Name": "Jack Green",
+            "Technician ID": "T010",
+            "Start Time": "2025-06-20 15:00:00",
+            "End Time": "2025-06-20 16:30:00",
+            "Duration (Minutes)": 90
+        },
+        {
+            "Job Card No": "2",
+            "Job Name": "Denting & Painting",
+            "Task": "Painting & Clear Coat Application",
+            "Technician Name": "Karen Hall",
+            "Technician ID": "T011",
+            "Start Time": "2025-06-20 16:30:00",
+            "End Time": "2025-06-20 19:00:00",
+            "Duration (Minutes)": 150
+        },
+        {
+            "Job Card No": "2",
+            "Job Name": "Denting & Painting",
+            "Task": "Polishing & Finishing",
+            "Technician Name": "Tina Clark",
+            "Technician ID": "T020",
+            "Start Time": "2025-06-20 19:00:00",
+            "End Time": "2025-06-20 20:00:00",
+            "Duration (Minutes)": 60
+        },
+        {
+            "Job Card No": "3",
+            "Job Name": "Wheel Alignment",
+            "Task": "Pre-Alignment Inspection",
+            "Technician Name": "Frank White",
+            "Technician ID": "T006",
+            "Start Time": "2025-06-20 17:15:00",
+            "End Time": "2025-06-20 17:35:00",
+            "Duration (Minutes)": 20
+        },
+        {
+            "Job Card No": "3",
+            "Job Name": "Wheel Alignment",
+            "Task": "Vehicle Setup on Alignment Rack",
+            "Technician Name": "Olivia Adams",
+            "Technician ID": "T015",
+            "Start Time": "2025-06-20 18:30:00",
+            "End Time": "2025-06-20 18:45:00",
+            "Duration (Minutes)": 15
+        },
+        {
+            "Job Card No": "3",
+            "Job Name": "Wheel Alignment",
+            "Task": "Alignment Measurement",
+            "Technician Name": "Jack Green",
+            "Technician ID": "T010",
+            "Start Time": "2025-06-20 18:45:00",
+            "End Time": "2025-06-20 18:55:00",
+            "Duration (Minutes)": 10
+        },
+        {
+            "Job Card No": "3",
+            "Job Name": "Wheel Alignment",
+            "Task": "Adjust Camber, Caster, and Toe",
+            "Technician Name": "Frank White",
+            "Technician ID": "T006",
+            "Start Time": "2025-06-20 19:00:00",
+            "End Time": "2025-06-20 19:40:00",
+            "Duration (Minutes)": 40
+        },
+        {
+            "Job Card No": "3",
+            "Job Name": "Wheel Alignment",
+            "Task": "Road Test & Final Check",
+            "Technician Name": "Jack Green",
+            "Technician ID": "T010",
+            "Start Time": "2025-06-20 19:45:00",
+            "End Time": "2025-06-20 20:00:00",
+            "Duration (Minutes)": 15
+        },
+        {
+            "Job Card No": "3",
+            "Job Name": "Minor Service",
+            "Task": "Engine Oil & Filter Change",
+            "Technician Name": "Jack Green",
+            "Technician ID": "T010",
+            "Start Time": "2025-06-20 16:45:00",
+            "End Time": "2025-06-20 17:15:00",
+            "Duration (Minutes)": 30
+        },
+        {
+            "Job Card No": "3",
+            "Job Name": "Minor Service",
+            "Task": "Fluid Level Check & Top-up",
+            "Technician Name": "Mia Wright",
+            "Technician ID": "T013",
+            "Start Time": "2025-06-20 17:15:00",
+            "End Time": "2025-06-20 17:30:00",
+            "Duration (Minutes)": 15
+        },
+        {
+            "Job Card No": "3",
+            "Job Name": "Minor Service",
+            "Task": "Tire Pressure Check & Rotation",
+            "Technician Name": "Frank White",
+            "Technician ID": "T006",
+            "Start Time": "2025-06-20 17:45:00",
+            "End Time": "2025-06-20 18:05:00",
+            "Duration (Minutes)": 20
+        },
+        {
+            "Job Card No": "3",
+            "Job Name": "Minor Service",
+            "Task": "General Vehicle Inspection",
+            "Technician Name": "Jack Green",
+            "Technician ID": "T010",
+            "Start Time": "2025-06-20 18:15:00",
+            "End Time": "2025-06-20 18:40:00",
+            "Duration (Minutes)": 25
+        },
+        {
+            "Job Card No": "3",
+            "Job Name": "Minor Service",
+            "Task": "Air Filter & Cabin Filter Inspection/Cleaning",
+            "Technician Name": "Tina Clark",
+            "Technician ID": "T020",
+            "Start Time": "2025-06-20 18:45:00",
+            "End Time": "2025-06-20 19:00:00",
+            "Duration (Minutes)": 15
+        }
+    ],
+    "backlog": []
+}
