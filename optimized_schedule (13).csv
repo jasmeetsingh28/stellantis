@@ -1,0 +1,11 @@
+Job_Card_ID,Job_ID,Task_ID,Task_Name,Car_Owner,Vehicle_Number,Car_Make,Technician_ID,Technician_Name,Start_Time,End_Time,Duration_mins,Start_Time_mins,Sequence,Suitability_Score,Registered_Time
+1,J1,J1T1,Engine Oil & Filter Change,Bill,AFT3006,Ferrari,T10,Karen Hall,09:30,10:00,30,570,1,0.855,09:12
+1,J1,J1T6,Dent Assessment & Preparation,Bill,AFT3006,Ferrari,T5,Frank White,16:00,17:00,60,960,1,0.5,09:12
+1,J1,J1T2,Fluid Level Check & Top-up,Bill,AFT3006,Ferrari,T13,Olivia Adams,12:00,12:15,15,720,2,0.7801,09:12
+1,J1,J1T3,Tire Pressure Check & Rotation,Bill,AFT3006,Ferrari,T6,Grace Taylor,12:30,12:50,20,750,3,0.8859,09:12
+1,J1,J1T4,General Vehicle Inspection,Bill,AFT3006,Ferrari,T10,Karen Hall,13:00,13:25,25,780,4,0.94,09:12
+1,J1,J1T5,Air Filter & Cabin Filter Inspection/Cleaning,Bill,AFT3006,Ferrari,T10,Karen Hall,15:30,15:45,15,930,5,0.8,09:12
+2,J2,J2T1,Dent Removal,John,AFT3007,BMW,T15,Quinn Lewis,12:30,13:15,45,750,1,0.8196,12:04
+2,J2,J2T2,Surface Preparation for Paint,John,AFT3007,BMW,T10,Karen Hall,13:30,15:30,120,810,2,0.94,12:04
+2,J2,J2T3,Painting & Clear Coat Application,John,AFT3007,BMW,T9,Jack Green,15:30,17:00,90,930,3,0.5422,12:04
+3,J3,J3T1,Pre-Alignment Inspection,Sam,AFT3008,Audi,T6,Grace Taylor,16:30,16:50,20,990,1,0.8859,16:21
