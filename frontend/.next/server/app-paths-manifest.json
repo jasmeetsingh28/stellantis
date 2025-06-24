@@ -1,10 +1,1 @@
-{
-  "/api/auth/user/[id]/route": "app/api/auth/user/[id]/route.js",
-  "/page": "app/page.js",
-  "/login/page": "app/login/page.js",
-  "/dashboard/page": "app/dashboard/page.js",
-  "/timesheet/page": "app/timesheet/page.js",
-  "/api/employees/route": "app/api/employees/route.js",
-  "/api/tasks/route": "app/api/tasks/route.js",
-  "/api/jobcards/route": "app/api/jobcards/route.js"
-}
+{}

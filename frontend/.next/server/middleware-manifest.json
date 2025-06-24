@@ -1,26 +1,6 @@
 {
   "sortedMiddleware": [],
   "middleware": {},
-  "functions": {
-    "/api/auth/user/[id]/route": {
-      "files": [
-        "server/middleware-build-manifest.js",
-        "server/middleware-react-loadable-manifest.js",
-        "server/next-font-manifest.js",
-        "server/edge-runtime-webpack.js",
-        "server/app/api/auth/user/[id]/route.js"
-      ],
-      "name": "app/api/auth/user/[id]/route",
-      "page": "/api/auth/user/[id]/route",
-      "matchers": [
-        {
-          "regexp": "^/api/auth/user/(?<id>[^/]+?)$",
-          "originalSource": "/api/auth/user/[id]"
-        }
-      ],
-      "wasm": [],
-      "assets": []
-    }
-  },
+  "functions": {},
   "version": 2
 }
