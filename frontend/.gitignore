@@ -207,6 +207,7 @@ cython_debug/
 
 # next.js
 /.next/
+**/.next/
 /out/
 
 # production
