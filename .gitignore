@@ -193,6 +193,15 @@ cython_debug/
 .cursorignore
 .cursorindexingignore
 
+.vscode/
+.idx/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+
+# Log files
+=======
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 /uploads

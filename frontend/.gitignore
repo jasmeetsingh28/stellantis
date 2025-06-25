@@ -1,3 +1,30 @@
+
+# Node modules
+node_modules/
+
+# Next.js build output
+.next/
+
+# Environment variables
+.env.local
+.env*.local
+.env
+
+# Vercel deployment files
+.vercel/
+
+# TypeScript build output
+tsconfig.tsbuildinfo
+
+# Prisma
+/prisma/dev.db
+/prisma/dev.db-journal
+/prisma/migrations
+*.db
+
+#package lock json
+package-lock.json
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
