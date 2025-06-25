@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+pandas
+numpy
+ortools
+psycopg2-binary
+SQLAlchemy
+python-dotenv
