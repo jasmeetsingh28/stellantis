@@ -1,0 +1,8 @@
+# Exclude the notebook files, Python virtual environments, and other cruft
+*.ipynb
+__pycache__/
+.venv/
+venv/
+*.pyc
+.git
+.idea/
