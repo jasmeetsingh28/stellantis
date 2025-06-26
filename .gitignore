@@ -242,3 +242,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 bin/
+backend/Updated_Tech_Availability.csv
+backend/task_hour_assignment_matrix.csv
+backend/optimized_schedule.csv
+backend/backlog.csv
