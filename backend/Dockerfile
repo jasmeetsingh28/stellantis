@@ -1,17 +1,23 @@
-# Use an official Python runtime as a parent image
-FROM python:3.9-slim
+# Stage 1: Use a slim Python image as the base
+FROM python:3.9-slim-buster
 
-# Set the working directory in the container
+# Set the working directory inside the container
 WORKDIR /app
 
-# Copy the dependencies file to the working directory
+# Copy the requirements file first to leverage Docker layer caching
+# This way, dependencies are only re-installed if requirements.txt changes
 COPY requirements.txt .
 
-# Install any needed packages specified in requirements.txt
+# Install the Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the rest of the application's code to the working directory
-COPY . .
+# Copy the application code and model artifact into the container
+COPY stellantis.py app.py
 
-# Command to run the application
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080"]
+# Expose the port the app runs on
+EXPOSE 8000
+
+# The command to run the application using Uvicorn
+# It will be accessible from outside the container on the exposed port
+# CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "$PORT"]
+CMD uvicorn app:app --host 0.0.0.0 --port $PORT
