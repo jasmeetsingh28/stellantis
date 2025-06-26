@@ -1,0 +1,372 @@
+{
+    "scheduledTime": "23:50",
+    "jobCards": [
+        {
+            "id": 10,
+            "customerName": "Thomas",
+            "customerPhone": "7897897987",
+            "carDetails": "Ferrari",
+            "carNumber": "AF456",
+            "status": "Created",
+            "createdAt": "2025-06-18T22:02:37.485Z",
+            "tasks": [
+                {
+                    "id": 149,
+                    "taskId": "Air Filter & Cabin Filter Inspection/Cleaning",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T09:00:00.000Z",
+                    "endTime": "2025-06-25T10:00:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 1,
+                        "name": "T001",
+                        "username": "T001"
+                    }
+                },
+                {
+                    "id": 150,
+                    "taskId": "Fluid Level Check & Top-up",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T10:00:00.000Z",
+                    "endTime": "2025-06-25T11:00:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 2,
+                        "name": "T002",
+                        "username": "T002"
+                    }
+                },
+                {
+                    "id": 151,
+                    "taskId": "Vehicle Setup on Alignment Rack",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T11:00:00.000Z",
+                    "endTime": "2025-06-25T12:00:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 3,
+                        "name": "T003",
+                        "username": "T003"
+                    }
+                },
+                {
+                    "id": 152,
+                    "taskId": "Tire Pressure Check & Rotation",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T12:00:00.000Z",
+                    "endTime": "2025-06-25T13:00:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 4,
+                        "name": "T004",
+                        "username": "T004"
+                    }
+                },
+                {
+                    "id": 153,
+                    "taskId": "Alignment Measurement",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T13:00:00.000Z",
+                    "endTime": "2025-06-25T14:00:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 18,
+                        "name": "T018",
+                        "username": "T018"
+                    }
+                },
+                {
+                    "id": 154,
+                    "taskId": "Pre-Alignment Inspection",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T14:00:00.000Z",
+                    "endTime": "2025-06-25T15:00:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 19,
+                        "name": "T019",
+                        "username": "T019"
+                    }
+                },
+                {
+                    "id": 155,
+                    "taskId": "General Vehicle Inspection",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T15:00:00.000Z",
+                    "endTime": "2025-06-25T16:00:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 20,
+                        "name": "T020",
+                        "username": "T020"
+                    }
+                },
+                {
+                    "id": 156,
+                    "taskId": "Engine Oil & Filter Change",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T16:00:00.000Z",
+                    "endTime": "2025-06-25T17:00:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 1,
+                        "name": "T001",
+                        "username": "T001"
+                    }
+                },
+                {
+                    "id": 157,
+                    "taskId": "Adjust Camber, Caster, and Toe",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T09:30:00.000Z",
+                    "endTime": "2025-06-25T10:30:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 9,
+                        "name": "T009",
+                        "username": "T009"
+                    }
+                },
+                {
+                    "id": 158,
+                    "taskId": "Road Test & Final Check",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T10:30:00.000Z",
+                    "endTime": "2025-06-25T11:30:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 10,
+                        "name": "T010",
+                        "username": "T010"
+                    }
+                }
+            ]
+        }
+    ],
+    "users": {
+        "user1": {
+            "id": 1,
+            "name": "T001",
+            "username": "T001",
+            "role": "Technician",
+            "skillLevel": 4,
+            "availability": "Available",
+            "expertise": [
+                "Suspension",
+                "Car Wash",
+                "Interior Cleaning"
+            ],
+            "assignedTasks": []
+        },
+        "user2": {
+            "id": 2,
+            "name": "T002",
+            "username": "T002",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user3": {
+            "id": 3,
+            "name": "T003",
+            "username": "T003",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user4": {
+            "id": 4,
+            "name": "T004",
+            "username": "T004",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user5": {
+            "id": 5,
+            "name": "T005",
+            "username": "T005",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user6": {
+            "id": 6,
+            "name": "T006",
+            "username": "T006",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user7": {
+            "id": 7,
+            "name": "T007",
+            "username": "T007",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user8": {
+            "id": 8,
+            "name": "T008",
+            "username": "T008",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user9": {
+            "id": 9,
+            "name": "T009",
+            "username": "T009",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user10": {
+            "id": 10,
+            "name": "T010",
+            "username": "T010",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user11": {
+            "id": 11,
+            "name": "T011",
+            "username": "T011",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user12": {
+            "id": 12,
+            "name": "T012",
+            "username": "T012",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user13": {
+            "id": 13,
+            "name": "T013",
+            "username": "T013",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user14": {
+            "id": 14,
+            "name": "T014",
+            "username": "T014",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user15": {
+            "id": 15,
+            "name": "T015",
+            "username": "T015",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user16": {
+            "id": 16,
+            "name": "T016",
+            "username": "T016",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user17": {
+            "id": 17,
+            "name": "T017",
+            "username": "T017",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user18": {
+            "id": 18,
+            "name": "T018",
+            "username": "T018",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user19": {
+            "id": 19,
+            "name": "T019",
+            "username": "T019",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        },
+        "user20": {
+            "id": 20,
+            "name": "T020",
+            "username": "T020",
+            "role": "Technician",
+            "skillLevel": 1,
+            "availability": "Available",
+            "expertise": [],
+            "assignedTasks": []
+        }
+    }
+}

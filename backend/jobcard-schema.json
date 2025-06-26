@@ -1,0 +1,47 @@
+{
+    "scheduledTime": "23:50",
+    "jobCards": [
+        {
+            "id": 10,
+            "customerName": "Thomas",
+            "customerPhone": "7897897987",
+            "carDetails": "Ferrari",
+            "carNumber": "AF456",
+            "status": "Created",
+            "createdAt": "2025-06-18T22:02:37.485Z",
+            "tasks": [
+                {
+                    "id": 149,
+                    "taskId": "Air Filter & Cabin Filter Inspection/Cleaning",
+                    "name": "",
+                    "description": "",
+                    "isCompleted": false,
+                    "startTime": "2025-06-25T09:00:00.000Z",
+                    "endTime": "2025-06-25T10:00:00.000Z",
+                    "duration": 1,
+                    "technician": {
+                        "id": 1,
+                        "name": "T001",
+                        "username": "T001"
+                    }
+                }
+            ]
+        }
+    ],
+    "users": {
+        "user1": {
+            "id": 1,
+            "name": "T001",
+            "username": "T001",
+            "role": "Technician",
+            "skillLevel": 4,
+            "availability": "Available",
+            "expertise": [
+                "Suspension",
+                "Car Wash",
+                "Interior Cleaning"
+            ],
+            "assignedTasks": []
+        }
+    }
+}
