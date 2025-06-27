@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Calendar, Clock, User, Edit, Save, X } from 'lucide-react'
-import { format } from 'date-fns'
+import { Calendar, Clock, User, Edit, Save, X, CheckCircle } from 'lucide-react'
+import { format, parseISO, isSameDay, differenceInMinutes } from 'date-fns'
 import MainLayout from '@/components/MainLayout'
 import { toast } from 'sonner'
 
@@ -52,36 +52,45 @@ interface Technician {
   username: string
 }
 
-// Extended time slots from 9 AM to 8 PM (but no restrictions in form)
-const timeSlots = [
-  '09:00',
-  '10:00',
-  '11:00',
-  '12:00',
-  '13:00',
-  '14:00',
-  '15:00',
-  '16:00',
-  '17:00',
-  '18:00',
-  '19:00',
-  '20:00'
-]
+// Helper function to extract time from ISO string without timezone conversion
+const extractTimeFromISO = (isoString: string): string => {
+  // Extract just the time part from ISO string (HH:mm)
+  return isoString.split('T')[1]?.substring(0, 5) || '00:00'
+}
 
-const timeSlotLabels = [
-  '9:00 AM',
-  '10:00 AM',
-  '11:00 AM',
-  '12:00 PM',
-  '1:00 PM',
-  '2:00 PM',
-  '3:00 PM',
-  '4:00 PM',
-  '5:00 PM',
-  '6:00 PM',
-  '7:00 PM',
-  '8:00 PM'
-]
+// Helper function to extract date from ISO string without timezone conversion
+const extractDateFromISO = (isoString: string): string => {
+  // Extract just the date part from ISO string (YYYY-MM-DD)
+  return isoString.split('T')[0]
+}
+
+// Create ISO string for IST time without timezone conversion
+const createISTDateTime = (date: string, time: string): string => {
+  return `${date}T${time}:00.000Z`
+}
+
+// 15-minute time slots from 9 AM to 8 PM
+const generateTimeSlots = () => {
+  const slots = []
+  for (let hour = 9; hour <= 20; hour++) {
+    for (let minute = 0; minute < 60; minute += 15) {
+      const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`
+      slots.push(timeString)
+    }
+  }
+  return slots
+}
+
+const timeSlots = generateTimeSlots()
+
+// Helper function to get display label for time slots (only show on the hour)
+const getTimeLabel = (timeSlot: string) => {
+  const [hour, minute] = timeSlot.split(':')
+  if (minute === '00') {
+    return `${hour}:00`
+  }
+  return ''
+}
 
 // Color palette for different job cards
 const colorPalette = [
@@ -111,7 +120,7 @@ export default function TimesheetPage() {
 
   useEffect(() => {
     fetchData()
-  }, [])
+  }, [selectedDate])
 
   const fetchData = async () => {
     try {
@@ -128,15 +137,25 @@ export default function TimesheetPage() {
       }
 
       // Fetch tasks assigned to technicians
-      const tasksResponse = await fetch('/api/tasks?forTimesheet=true&includeCompleted=false')
+      const tasksResponse = await fetch('/api/tasks?forTimesheet=true&includeCompleted=true')
       if (tasksResponse.ok) {
         const tasksData = await tasksResponse.json()
-        setTasks(tasksData.tasks)
+        
+        // Filter tasks for selected date using string comparison
+        const selectedDateString = format(selectedDate, 'yyyy-MM-dd')
+        const filteredTasks = tasksData.tasks.filter((task: Task) => {
+          if (!task.startTime) return false
+          // Extract date from ISO string and compare directly
+          const taskDateString = extractDateFromISO(task.startTime)
+          return taskDateString === selectedDateString
+        })
+        
+        setTasks(filteredTasks)
 
         // Assign colors to job cards
         const colors: Record<number, string> = {}
         const uniqueJobCardIds: number[] = Array.from(
-          new Set(tasksData.tasks.map((task: Task) => task.jobCard.id))
+          new Set(filteredTasks.map((task: Task) => task.jobCard.id))
         )
 
         uniqueJobCardIds.forEach((id, index) => {
@@ -154,12 +173,18 @@ export default function TimesheetPage() {
 
   const updateTaskTiming = async (taskId: number, startTime: string, duration: number) => {
     try {
-      const today = format(selectedDate, 'yyyy-MM-dd')
-      const startDateTime = `${today}T${startTime}:00`
+      // Use selected date and create IST datetime string
+      const selectedDateString = format(selectedDate, 'yyyy-MM-dd')
+      const startDateTime = createISTDateTime(selectedDateString, startTime)
       
       // Calculate end time
-      const start = new Date(startDateTime)
-      const end = new Date(start.getTime() + duration * 60 * 60 * 1000)
+      const [hours, minutes] = startTime.split(':').map(Number)
+      const startMinutes = hours * 60 + minutes
+      const endMinutes = startMinutes + (duration * 60)
+      const endHours = Math.floor(endMinutes / 60)
+      const endMins = endMinutes % 60
+      const endTime = `${endHours.toString().padStart(2, '0')}:${endMins.toString().padStart(2, '0')}`
+      const endDateTime = createISTDateTime(selectedDateString, endTime)
 
       const response = await fetch(`/api/tasks/${taskId}/timing`, {
         method: 'PATCH',
@@ -167,8 +192,8 @@ export default function TimesheetPage() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          startTime: start.toISOString(),
-          endTime: end.toISOString(),
+          startTime: startDateTime,
+          endTime: endDateTime,
           duration
         }),
       })
@@ -186,60 +211,37 @@ export default function TimesheetPage() {
     }
   }
 
-  const getTasksForTimeSlot = (technicianId: number, timeSlot: string) => {
-    return tasks.filter(task => {
-      if (!task.technician || task.technician.id !== technicianId) return false
-      if (!task.startTime || !task.duration) return false
-      
-      const taskStart = new Date(task.startTime)
-      const taskStartTime = format(taskStart, 'HH:mm')
-      const taskStartIndex = timeSlots.indexOf(taskStartTime)
-      const slotIndex = timeSlots.indexOf(timeSlot)
-      
-      // If task starts outside our displayed time slots, still check if it overlaps
-      if (taskStartIndex === -1) {
-        // For tasks starting before or after our time slots, check if they overlap with current slot
-        const slotTime = parseInt(timeSlot.split(':')[0])
-        const taskStartHour = taskStart.getHours()
-        const taskEndHour = taskStartHour + task.duration
-        
-        return slotTime >= taskStartHour && slotTime < taskEndHour
-      }
-      
-      return slotIndex >= taskStartIndex && slotIndex < taskStartIndex + task.duration
-    })
+  // Convert time string to slot index
+  const timeToSlotIndex = (timeString: string) => {
+    const [hour, minute] = timeString.split(':').map(Number)
+    const totalMinutes = (hour - 9) * 60 + minute
+    return Math.floor(totalMinutes / 15)
   }
 
-  const getTaskPosition = (task: Task, timeSlot: string) => {
-    if (!task.startTime || !task.duration) return 'start'
+  // Calculate task position and styling
+  const getTaskSpan = (task: Task) => {
+    if (!task.startTime || !task.endTime) return { startSlot: 0, span: 1 }
     
-    const taskStart = new Date(task.startTime)
-    const taskStartTime = format(taskStart, 'HH:mm')
-    const taskStartIndex = timeSlots.indexOf(taskStartTime)
-    const slotIndex = timeSlots.indexOf(timeSlot)
+    // Extract time directly from ISO string without timezone conversion
+    const taskStartTime = extractTimeFromISO(task.startTime)
+    const taskEndTime = extractTimeFromISO(task.endTime)
     
-    // Handle tasks that start outside our displayed time range
-    if (taskStartIndex === -1) {
-      const slotTime = parseInt(timeSlot.split(':')[0])
-      const taskStartHour = taskStart.getHours()
-      const taskEndHour = taskStartHour + task.duration
-      
-      if (slotTime === taskStartHour) return 'start'
-      if (slotTime === taskEndHour - 1) return 'end'
-      return 'middle'
+    const startSlot = timeToSlotIndex(taskStartTime)
+    const endSlot = timeToSlotIndex(taskEndTime)
+    
+    return {
+      startSlot,
+      span: Math.max(1, endSlot - startSlot) // Minimum 1 slot
     }
-    
-    if (taskStartIndex === slotIndex) return 'start'
-    if (slotIndex === taskStartIndex + task.duration - 1) return 'end'
-    return 'middle'
   }
 
   const openEditDialog = (task: Task) => {
     setEditingTask(task)
     if (task.startTime) {
-      const taskStart = new Date(task.startTime)
+      // Extract time directly from ISO string
+      const taskStartTime = extractTimeFromISO(task.startTime)
       setScheduleForm({
-        startTime: format(taskStart, 'HH:mm'),
+        startTime: taskStartTime,
         duration: task.duration || 1
       })
     } else {
@@ -288,10 +290,29 @@ export default function TimesheetPage() {
                 <div className="flex items-center gap-2">
                   <Calendar className="h-5 w-5 text-muted-foreground" />
                   <span className="text-sm font-medium">
-                    {format(selectedDate, 'EEEE, MMMM d, yyyy')}
+                    {format(selectedDate, 'EEEE, MMMM d, yyyy')} (IST)
                   </span>
                 </div>
               </div>
+
+              {/* Date Selector */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Select Date</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Input
+                    type="date"
+                    value={format(selectedDate, 'yyyy-MM-dd')}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        setSelectedDate(new Date(e.target.value + 'T00:00:00'))
+                      }
+                    }}
+                    className="w-auto"
+                  />
+                </CardContent>
+              </Card>
 
               {/* Legend */}
               <Card>
@@ -311,6 +332,10 @@ export default function TimesheetPage() {
                         </Badge>
                       )
                     })}
+                    <Badge variant="outline" className="border-green-500 text-green-500">
+                      <CheckCircle className="h-3 w-3 mr-1" />
+                      Completed Tasks (Striped)
+                    </Badge>
                   </div>
                 </CardContent>
               </Card>
@@ -319,98 +344,153 @@ export default function TimesheetPage() {
               <Card>
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
-                    <table className="w-full border-collapse">
-                      <thead>
-                        <tr className="border-b">
-                          <th className="text-left p-4 font-medium sticky left-0 z-[3] bg-background min-w-[200px] shadow-md">
-                            <div className="flex items-center gap-2">
-                              <User className="h-4 w-4" />
-                              Technician
+                    <div className="relative">
+                      {/* Time header */}
+                      <div className="flex sticky top-0 z-[4] bg-background border-b">
+                        <div className="min-w-[200px] p-3 font-medium sticky left-0 z-[5] bg-background shadow-md">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4" />
+                            Technician
+                          </div>
+                        </div>
+                        <div className="flex">
+                          {timeSlots.map((slot, index) => {
+                            const label = getTimeLabel(slot)
+                            return (
+                              <div
+                                key={slot}
+                                className={`min-w-[40px] border-l text-center text-xs ${
+                                  label ? 'p-2 font-medium' : 'p-1'
+                                }`}
+                                style={{ minHeight: '48px' }}
+                              >
+                                {label && (
+                                  <div className="flex flex-col items-center">
+                                    <Clock className="h-3 w-3 mb-1" />
+                                    <span className="whitespace-nowrap text-[10px]">{label}</span>
+                                  </div>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Technician rows */}
+                      {technicians.map((technician) => (
+                        <div key={technician.id} className="flex border-b hover:bg-muted/30">
+                          <div className="min-w-[200px] p-3 sticky left-0 z-[2] bg-background shadow-md">
+                            <div>
+                              <div className="font-semibold text-sm">{technician.name}</div>
+                              <div className="text-xs text-muted-foreground">@{technician.username}</div>
                             </div>
-                          </th>
-                          {timeSlotLabels.map((label, index) => (
-                            <th
-                              key={timeSlots[index]}
-                              className="text-center p-4 font-medium min-w-[120px] border-l"
-                            >
-                              <div className="flex items-center justify-center gap-1">
-                                <Clock className="h-3 w-3" />
-                                {label}
-                              </div>
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {technicians.map((technician) => (
-                          <tr key={technician.id} className="border-b hover:bg-muted/50">
-                            <td className="p-4 font-medium sticky left-0 z-[2] bg-background min-w-[200px] shadow-md">
-                              <div>
-                                <div className="font-semibold">{technician.name}</div>
-                                <div className="text-sm text-muted-foreground">@{technician.username}</div>
-                              </div>
-                            </td>
-                            {timeSlots.map((slot, slotIndex) => {
-                              const slotTasks = getTasksForTimeSlot(technician.id, slot)
-                              return (
-                                                                <td key={slot} className="p-2 border-l relative h-20 min-w-[120px]">
-                                  {slotTasks.map((task) => {
-                                    const position = getTaskPosition(task, slot)
-                                    const color = jobCardColors[task.jobCard.id]
-                                    return (
-                                      <TooltipProvider key={task.id}>
-                                        <Tooltip>
-                                          <TooltipTrigger asChild>
-                                            <div
-                                              className={`
-                                                absolute inset-2 ${color} text-white text-xs p-2 
-                                                cursor-pointer hover:opacity-90 transition-opacity
-                                                ${position === 'start' ? 'rounded-l-md' : ''}
-                                                ${position === 'end' ? 'rounded-r-md' : ''}
-                                                ${position === 'start' || position === 'end' ? '' : 'rounded-none'}
-                                                ${position !== 'middle' ? 'overflow-hidden' : ''}
-                                                group
-                                              `}
-                                              onClick={() => position === 'start' && openEditDialog(task)}
-                                            >
-                                              {position === 'start' && (
-                                                <>
-                                                  <div className="font-medium truncate pr-6">{task.name}</div>
-                                                  <Edit className="h-3 w-3 absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                                </>
-                                              )}
-                                            </div>
-                                          </TooltipTrigger>
-                                          <TooltipContent className="max-w-xs">
-                                            <div className="space-y-2">
-                                              <div className="font-semibold">{task.name}</div>
-                                              <div className="text-sm space-y-1">
-                                                <div>Job Card: JC-{task.jobCard.id}</div>
-                                                <div>Customer: {task.jobCard.customerName}</div>
-                                                <div>Vehicle: {task.jobCard.carNumber}</div>
-                                                <div>
-                                                  Duration: {task.duration || 1} hour
-                                                  {(task.duration || 1) > 1 ? 's' : ''}
-                                                </div>
-                                                {position === 'start' && (
-                                                  <div className="text-xs text-blue-200 mt-2">
-                                                    Click to edit schedule
-                                                  </div>
-                                                )}
+                          </div>
+                          
+                          <div className="flex relative" style={{ height: '56px' }}>
+                            {/* Render time slot grid */}
+                            {timeSlots.map((slot, slotIndex) => (
+                              <div
+                                key={slot}
+                                className="min-w-[40px] border-l relative"
+                                style={{ height: '56px' }}
+                              />
+                            ))}
+                            
+                            {/* Render tasks as continuous blocks */}
+                            {tasks
+                              .filter(task => task.technician?.id === technician.id && task.startTime && task.endTime)
+                              .map((task) => {
+                                const { startSlot, span } = getTaskSpan(task)
+                                const color = jobCardColors[task.jobCard.id]
+                                const leftPosition = startSlot * 40 // 40px per slot
+                                const width = span * 40
+                                
+                                return (
+                                  <TooltipProvider key={task.id}>
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <div
+                                          className={`
+                                            absolute top-1 bottom-1 ${color} text-white text-xs p-2 
+                                            cursor-pointer hover:opacity-90 transition-opacity
+                                            rounded-md overflow-hidden group border-2
+                                            ${task.isCompleted 
+                                              ? 'border-green-400 opacity-75' 
+                                              : 'border-transparent'
+                                            }
+                                          `}
+                                          style={{
+                                            left: `${leftPosition}px`,
+                                            width: `${width}px`,
+                                            minWidth: '80px',
+                                            backgroundImage: task.isCompleted ? 
+                                              `linear-gradient(45deg, transparent 25%, rgba(255,255,255,0.2) 25%, rgba(255,255,255,0.2) 50%, transparent 50%, transparent 75%, rgba(255,255,255,0.2) 75%)` : 
+                                              'none',
+                                            backgroundSize: task.isCompleted ? '8px 8px' : 'auto'
+                                          }}
+                                          onClick={() => openEditDialog(task)}
+                                        >
+                                          <div className="flex items-center justify-between h-full">
+                                            <div className="flex-1 overflow-hidden">
+                                              <div className="font-medium truncate text-[10px] leading-tight">
+                                                {task.name}
+                                              </div>
+                                              <div className="text-[9px] opacity-75 truncate">
+                                                {task.startTime && extractTimeFromISO(task.startTime)} - 
+                                                {task.endTime && extractTimeFromISO(task.endTime)}
                                               </div>
                                             </div>
-                                          </TooltipContent>
-                                        </Tooltip>
-                                      </TooltipProvider>
-                                    )
-                                  })}
-                                </td>
-                              )
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                                            <div className="flex flex-col items-center ml-1">
+                                              {task.isCompleted && (
+                                                <CheckCircle className="h-3 w-3 text-white mb-1" />
+                                              )}
+                                              <Edit className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                            </div>
+                                          </div>
+                                          
+                                          {/* Additional striped overlay for better visibility */}
+                                          {task.isCompleted && (
+                                            <div 
+                                              className="absolute inset-0 opacity-20"
+                                              style={{
+                                                backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(255,255,255,0.8) 3px, rgba(255,255,255,0.8) 6px)',
+                                                borderRadius: 'inherit'
+                                              }}
+                                            />
+                                          )}
+                                        </div>
+                                      </TooltipTrigger>
+                                      <TooltipContent className="max-w-xs">
+                                        <div className="space-y-2">
+                                          <div className="font-semibold flex items-center gap-2">
+                                            {task.name}
+                                            {task.isCompleted && <CheckCircle className="h-4 w-4 text-green-400" />}
+                                          </div>
+                                          <div className="text-sm space-y-1">
+                                            <div>Job Card: JC-{task.jobCard.id}</div>
+                                            <div>Customer: {task.jobCard.customerName}</div>
+                                            <div>Vehicle: {task.jobCard.carNumber}</div>
+                                            <div>Status: {task.isCompleted ? 'Completed' : 'In Progress'}</div>
+                                            {task.startTime && task.endTime && (
+                                              <div>
+                                                Time: {extractTimeFromISO(task.startTime)} - 
+                                                {extractTimeFromISO(task.endTime)} (IST)
+                                              </div>
+                                            )}
+                                            <div className="text-xs text-blue-200 mt-2">
+                                              Click to edit schedule
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </TooltipProvider>
+                                )
+                              })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -428,9 +508,13 @@ export default function TimesheetPage() {
                         .map((task) => (
                           <div key={task.id} className="flex items-center justify-between p-3 border rounded-lg">
                             <div className="flex-1">
-                              <div className="font-medium">{task.name}</div>
+                              <div className="font-medium flex items-center gap-2">
+                                {task.name}
+                                {task.isCompleted && <CheckCircle className="h-4 w-4 text-green-600" />}
+                              </div>
                               <div className="text-sm text-muted-foreground">
                                 {task.technician?.name} • JC-{task.jobCard.id} • {task.jobCard.customerName}
+                                {task.isCompleted && <span className="ml-2 text-green-600 font-medium">• Completed</span>}
                               </div>
                             </div>
                             <Button
@@ -460,25 +544,28 @@ export default function TimesheetPage() {
             <div className="space-y-4">
               {editingTask && (
                 <div className="p-4 bg-muted rounded-lg">
-                  <div className="font-medium">{editingTask.name}</div>
+                  <div className="font-medium flex items-center gap-2">
+                    {editingTask.name}
+                    {editingTask.isCompleted && <CheckCircle className="h-4 w-4 text-green-600" />}
+                  </div>
                   <div className="text-sm text-muted-foreground">
                     {editingTask.technician?.name} • JC-{editingTask.jobCard.id} • {editingTask.jobCard.customerName}
+                    {editingTask.isCompleted && <span className="ml-2 text-green-600 font-medium">• Completed</span>}
                   </div>
                 </div>
               )}
               
               <div className="grid gap-4">
                 <div>
-                  <Label htmlFor="startTime">Start Time</Label>
+                  <Label htmlFor="startTime">Start Time (IST)</Label>
                   <Input
                     id="startTime"
                     type="time"
                     value={scheduleForm.startTime}
                     onChange={(e) => setScheduleForm(prev => ({ ...prev, startTime: e.target.value }))}
-                    // Removed min and max restrictions - now open for any time
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    You can set any time. Grid shows 9 AM - 8 PM for reference.
+                    Set time in Indian Standard Time. Grid shows 9 AM - 8 PM for reference.
                   </p>
                 </div>
                 
@@ -487,13 +574,13 @@ export default function TimesheetPage() {
                   <Input
                     id="duration"
                     type="number"
-                    min="1"
-                    // Removed max restriction - now open for any duration
+                    min="0.25"
+                    step="0.25"
                     value={scheduleForm.duration}
-                    onChange={(e) => setScheduleForm(prev => ({ ...prev, duration: parseInt(e.target.value) || 1 }))}
+                    onChange={(e) => setScheduleForm(prev => ({ ...prev, duration: parseFloat(e.target.value) || 0.25 }))}
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Set duration in hours. No maximum limit.
+                    Set duration in hours (minimum 0.25 hours = 15 minutes). No maximum limit.
                   </p>
                 </div>
               </div>

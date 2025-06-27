@@ -3,7 +3,6 @@ import { completeJobCard } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
-export const runtime = 'edge' // Optional
 
 export async function PATCH(
   request: NextRequest,

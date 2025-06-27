@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from '@/components/ui/label';
 import { Car, Lock, User } from 'lucide-react';
 import { toast } from 'sonner';
+import Image from 'next/image';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -57,11 +58,16 @@ const handleSubmit = async (e: React.FormEvent) => {
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="space-y-1">
           <div className="flex justify-center mb-4">
-            <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
-              <Car className="w-8 h-8 text-primary" />
+            <div className="bg-primary/10 rounded-full flex items-center justify-center">
+            <Image
+            src="/image.png"
+            alt="Jeep Logo"
+            width={150} 
+            height={40}
+            priority
+          />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold text-center">Car Service Optimizer</CardTitle>
           <CardDescription className="text-center">
             Enter your credentials to access the system
           </CardDescription>

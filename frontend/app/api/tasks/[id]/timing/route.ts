@@ -1,5 +1,6 @@
+// /api/tasks/[id]/timing/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { updateTaskTiming, getTaskById } from '@/lib/db'
+import { updateTaskTiming } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
 
 export async function PATCH(
@@ -27,17 +28,21 @@ export async function PATCH(
     const { startTime, endTime, duration } = await request.json()
 
     // Validate required data
-    if (!startTime || !endTime || !duration) {
+    if (!startTime || !endTime || duration === undefined) {
       return NextResponse.json(
         { error: 'Missing required timing data' },
         { status: 400 }
       )
     }
 
+    // Convert string dates to Date objects if needed
+    const startDate = new Date(startTime)
+    const endDate = new Date(endTime)
+
     const task = await updateTaskTiming(taskId, {
-      startTime: new Date(startTime),
-      endTime: new Date(endTime),
-      duration
+      startTime: startDate,
+      endTime: endDate,
+      duration: Number(duration)
     })
 
     return NextResponse.json({ task })

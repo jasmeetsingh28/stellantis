@@ -12,6 +12,30 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { toast } from 'sonner'
+import { Wand2, Plus } from 'lucide-react'
+
+// Define a minimal JobCard interface for the response type
+interface NewJobCardResponse {
+  id: number;
+  status: string;
+  customerName: string;
+  customerPhone: string;
+  carDetails: string;
+  carNumber: string;
+  createdAt: string;
+  tasks: Array<{
+    id: number;
+    taskId?: string;
+    name: string;
+    description: string;
+    isCompleted: boolean;
+    technician?: {
+      id: number;
+      name: string;
+      username: string;
+    }
+  }>
+}
 
 const jobCardSchema = z.object({
   customerName: z.string().min(1, 'Customer name is required'),
@@ -30,6 +54,7 @@ export function JobCardForm({ onSuccess }: JobCardFormProps) {
   const [selectedJobs, setSelectedJobs] = useState<string[]>([])
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
+  const [autoAssigning, setAutoAssigning] = useState(false)
 
   const {
     register,
@@ -39,6 +64,8 @@ export function JobCardForm({ onSuccess }: JobCardFormProps) {
   } = useForm<JobCardFormData>({
     resolver: zodResolver(jobCardSchema),
   })
+
+  // --- Helper Functions for UI and Data Handling ---
 
   const handleJobToggle = (jobName: string) => {
     const isSelected = selectedJobs.includes(jobName)
@@ -82,43 +109,117 @@ export function JobCardForm({ onSuccess }: JobCardFormProps) {
     return { taskId, name: taskId, description: '' }
   }
 
-  const onSubmit = async (data: JobCardFormData) => {
-    setLoading(true)
-    console.log(JSON.stringify(data))
-    try {
-      const response = await fetch('/api/jobcards', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...data,
-          selectedTaskIds, // Send only task IDs
-        }),
-      })
+  // Create job card function
+  const createJobCard = async (data: JobCardFormData) => {
+    const response = await fetch('/api/jobcards', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        ...data,
+        selectedTaskIds,
+      }),
+    })
 
-      if (response.ok) {
-        toast.success('Job card created successfully')
-        reset()
-        setSelectedJobs([])
-        setSelectedTaskIds([])
-        onSuccess()
-      } else {
-        const errorData = await response.json()
-        toast.error(errorData.error || 'Failed to create job card')
-      }
-    } catch (error) {
-      toast.error('Network error. Please try again.')
-    } finally {
-      setLoading(false)
+    if (!response.ok) {
+      const errorData = await response.json()
+      throw new Error(errorData.error || 'Failed to create job card')
     }
+
+    return response.json()
   }
+
+  // --- Core Logic for Button Actions ---
+
+  const handleCreateOnly = async (data: JobCardFormData) => {
+    setLoading(true);
+    try {
+      await createJobCard(data);
+      toast.success('Job card created successfully');
+      reset();
+      setSelectedJobs([]);
+      setSelectedTaskIds([]);
+      onSuccess();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to create job card');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateAndAutoAssign = async (data: JobCardFormData) => {
+    setLoading(true);
+    setAutoAssigning(true);
+
+    let newJobCard: NewJobCardResponse | null = null;
+
+    // Step 1: Create the Job Card. This is a mandatory step.
+    try {
+      const result = await createJobCard(data);
+      newJobCard = result.jobCard || result; // Handle different response formats
+      
+      if (!newJobCard || !newJobCard.id) {
+        throw new Error('Job card creation returned invalid data');
+      }
+      
+      toast.success('Job card created successfully');
+    } catch (error) {
+      console.error('Job card creation failed:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to create job card');
+      setLoading(false);
+      setAutoAssigning(false);
+      return; // Stop here if job card creation failed
+    }
+
+    // Step 2: Attempt to auto-assign. This is an optional step.
+    // We use a nested try/catch to handle failure gracefully.
+    try {
+      const scheduleResponse = await fetch('/api/jobcards/auto-assign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jobCardIds: [newJobCard.id],
+          scheduledTime: new Date().toTimeString().slice(0, 5),
+        }),
+      });
+
+      const responseData = await scheduleResponse.json()
+
+      console.log('External API Payload:', responseData.payload)
+
+      if (!scheduleResponse.ok) {
+        const errorData = await scheduleResponse.json();
+        throw new Error(errorData.error || 'Auto-assignment failed');
+      }
+
+      const scheduleData = await scheduleResponse.json();
+
+      if (scheduleData.summary?.tasks_scheduled > 0) {
+        toast.success(`Job card created and ${scheduleData.summary.tasks_scheduled} tasks auto-assigned successfully!`);
+      } else {
+        toast.warning('Job card created, but no tasks were scheduled for auto-assignment.');
+      }
+    } catch (scheduleError) {
+      console.error("Auto-assignment failed:", scheduleError);
+      toast.warning('Job card was created successfully, but auto-assignment failed. You can manually assign tasks later.');
+    } finally {
+      // This block runs whether auto-assign succeeded or failed.
+      // The form is closed and the dashboard is refreshed.
+      reset();
+      setSelectedJobs([]);
+      setSelectedTaskIds([]);
+      onSuccess();
+      setLoading(false);
+      setAutoAssigning(false);
+    }
+  };
 
   return (
     <div className="flex flex-col h-full max-h-[80vh]">
       {/* Scrollable Form Content */}
-      <ScrollArea className="flex-1 pr-4">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <ScrollArea className="flex-1 pr-4">
+        <form className="space-y-4">
           {/* Customer Information */}
           <Card>
             <CardHeader className="pb-3">
@@ -143,7 +244,7 @@ export function JobCardForm({ onSuccess }: JobCardFormProps) {
                 <div>
                   <Label htmlFor="customerPhone" className="text-sm font-medium">Phone Number</Label>
                   <Input
-                                        id="customerPhone"
+                    id="customerPhone"
                     {...register('customerPhone')}
                     placeholder="Enter phone number"
                     className="mt-1"
@@ -166,12 +267,19 @@ export function JobCardForm({ onSuccess }: JobCardFormProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label htmlFor="carDetails" className="text-sm font-medium">Car Model/Details</Label>
-                  <Input
+                  <select
                     id="carDetails"
                     {...register('carDetails')}
-                    placeholder="e.g., Toyota Camry 2020"
-                    className="mt-1"
-                  />
+                    className="mt-1 w-full border border-gray-300 rounded-md p-2 text-sm"
+                  >
+                    <option value="">Select a model</option>
+                    <option value="Jeep Wrangler">Jeep Wrangler</option>
+                    <option value="Jeep Grand Cherokee">Jeep Grand Cherokee</option>
+                    <option value="Jeep Compass">Jeep Compass</option>
+                    <option value="Jeep Renegade">Jeep Renegade</option>
+                    <option value="Jeep Gladiator">Jeep Gladiator</option>
+                    <option value="Jeep Cherokee">Jeep Cherokee</option>
+                  </select>
                   {errors.carDetails && (
                     <p className="text-xs text-destructive mt-1">{errors.carDetails.message}</p>
                   )}
@@ -281,16 +389,29 @@ export function JobCardForm({ onSuccess }: JobCardFormProps) {
               setSelectedJobs([])
               setSelectedTaskIds([])
             }}
+            disabled={loading || autoAssigning}
             className="w-full sm:w-auto"
           >
             Reset
           </Button>
+          
           <Button 
-            onClick={handleSubmit(onSubmit)}
-            disabled={loading || selectedTaskIds.length === 0}
+            onClick={handleSubmit(handleCreateOnly)}
+            disabled={loading || autoAssigning || selectedTaskIds.length === 0}
+            variant="outline"
             className="w-full sm:w-auto"
           >
-            {loading ? 'Creating...' : 'Create Job Card'}
+            <Plus className="h-4 w-4 mr-2" />
+            {loading && !autoAssigning ? 'Creating...' : 'Create Job Card'}
+          </Button>
+          
+          <Button 
+            onClick={handleSubmit(handleCreateAndAutoAssign)}
+            disabled={loading || autoAssigning || selectedTaskIds.length === 0}
+            className="w-full sm:w-auto"
+          >
+            <Wand2 className="h-4 w-4 mr-2" />
+            {autoAssigning ? 'Creating & Assigning...' : 'Create & Auto Assign'}
           </Button>
         </div>
       </div>

@@ -20,31 +20,12 @@ import {
   Save,
   Plus,
   Tag,
-  Wand2
+  Wand2,
+  Star
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
-
-interface JobCard {
-  id: number
-  customerName: string
-  customerPhone: string
-  carDetails: string
-  carNumber: string
-  status: 'Created' | 'InProgress' | 'Completed'
-  createdAt: string
-  tasks: Array<{
-    id: number
-    name: string
-    description: string
-    isCompleted: boolean
-    technician?: {
-      id: number
-      name: string
-      username: string
-    }
-  }>
-}
+import { JobCard } from '@/lib/types'
 
 interface Employee {
   id: number
@@ -60,6 +41,11 @@ interface JobCardDetailsProps {
   jobCard: JobCard
   onUpdate: () => void
   onComplete: () => void
+}
+
+// Helper function to extract time from ISO string without timezone conversion
+const extractTimeFromISO = (isoString: string): string => {
+  return isoString.split('T')[1]?.substring(0, 5) || '00:00'
 }
 
 export function JobCardDetails({ jobCard, onUpdate, onComplete }: JobCardDetailsProps) {
@@ -80,10 +66,22 @@ export function JobCardDetails({ jobCard, onUpdate, onComplete }: JobCardDetails
   // Check if any tasks are assigned
   const hasAssignedTasks = currentJobCard.tasks.some(task => task.technician)
 
+  // Helper function to render skill stars
+  const renderSkillStars = (level: number) => {
+    return Array.from({ length: 5 }, (_, i) => (
+      <Star
+        key={i}
+        className={`h-3 w-3 ${
+          i < level ? 'text-yellow-400 fill-current' : 'text-gray-300'
+        }`}
+      />
+    ))
+  }
+
   // Update local state when jobCard prop changes
   useEffect(() => {
     setCurrentJobCard(jobCard)
-    setSelectedTasks(jobCard.tasks.map(task => task.name))
+    setSelectedTasks(jobCard.tasks.map(task => task.taskId || ''))
     setFormData({
       customerName: jobCard.customerName,
       customerPhone: jobCard.customerPhone,
@@ -117,7 +115,7 @@ export function JobCardDetails({ jobCard, onUpdate, onComplete }: JobCardDetails
       if (response.ok) {
         const data = await response.json()
         setCurrentJobCard(data.jobCard)
-        setSelectedTasks(data.jobCard.tasks.map((task: any) => task.name))
+        setSelectedTasks(data.jobCard.tasks.map((task: any) => task.taskId))
         // Check if tasks are assigned and show assignment tab
         setShowAssignmentTab(data.jobCard.tasks.some((task: any) => task.technician))
         // Also call the parent's onUpdate to refresh the main list
@@ -136,22 +134,40 @@ export function JobCardDetails({ jobCard, onUpdate, onComplete }: JobCardDetails
         return
       }
 
+      // Call our own auto-assign API instead of external service directly
       const response = await fetch('/api/jobcards/auto-assign', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ jobCards: [currentJobCard] })
+        body: JSON.stringify({
+          jobCardIds: [currentJobCard.id],
+          scheduledTime: new Date().toTimeString().slice(0, 5)
+        })
       })
+            const responseData = await response.json()
+
+      console.log('External API Payload:', responseData.payload)
 
       if (response.ok) {
-        toast.success('Tasks auto-assigned successfully')
+        const result = await response.json()
+        
+        toast.success(
+          `${result.summary.tasks_scheduled} tasks scheduled successfully!`
+        )
+        
+        // Fetch updated job card data
         await fetchUpdatedJobCard()
+        
+        // Show assignment tab since tasks are now assigned
         setShowAssignmentTab(true)
+        
       } else {
-        throw new Error('Failed to auto-assign tasks')
+        const errorData = await response.json()
+        toast.error(errorData.error || 'Failed to auto-assign tasks')
       }
     } catch (error) {
+      console.error('Auto assign error:', error)
       toast.error('Failed to auto-assign tasks')
     } finally {
       setAutoAssigning(false)
@@ -208,12 +224,12 @@ export function JobCardDetails({ jobCard, onUpdate, onComplete }: JobCardDetails
     }
   }
 
-  const handleTaskToggle = (taskName: string) => {
+  const handleTaskToggle = (taskId: string) => {
     setSelectedTasks(prev => {
-      if (prev.includes(taskName)) {
-        return prev.filter(task => task !== taskName)
+      if (prev.includes(taskId)) {
+        return prev.filter(task => task !== taskId)
       } else {
-        return [...prev, taskName]
+        return [...prev, taskId]
       }
     })
   }
@@ -380,154 +396,156 @@ export function JobCardDetails({ jobCard, onUpdate, onComplete }: JobCardDetails
           </Card>
         </TabsContent>
 
-<TabsContent value="tasks" className="space-y-4">
-  <Card>
-    <CardHeader>
-      <div className="flex items-center justify-between">
-        <CardTitle>Task Management</CardTitle>
-        <div className="flex gap-2">
-          {currentJobCard.tasks.length > 0 && !hasAssignedTasks && currentJobCard.status === 'Created' && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleAutoAssign}
-              disabled={autoAssigning || hasAssignedTasks}
-            >
-              <Wand2 className="h-4 w-4 mr-2" />
-              {autoAssigning ? 'Assigning...' : 'Auto Assign'}
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setEditingTasks(!editingTasks)
-              if (!editingTasks) {
-                setSelectedTasks(currentJobCard.tasks.map(task => task.name))
-              }
-            }}
-          >
-            {editingTasks ? 'Cancel' : 'Edit Tasks'}
-          </Button>
-        </div>
-      </div>
-    </CardHeader>
-    <CardContent>
-      {editingTasks ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {Object.entries(serviceJobs).map(([jobName, tasks]) => (
-              <div key={jobName} className="space-y-2 p-3 border rounded-lg">
-                <h4 className="font-medium text-sm">{jobName}</h4>
-                <div className="space-y-2">
-                  {tasks.map((task) => (
-                    <div key={task.name} className="flex items-start space-x-2">
-                      <Checkbox
-                        id={task.name}
-                        checked={selectedTasks.includes(task.name)}
-                        onCheckedChange={() => handleTaskToggle(task.name)}
-                        className="mt-0.5"
-                      />
-                      <div className="flex-1">
-                        <Label htmlFor={task.name} className="text-xs font-medium leading-tight">
-                          {task.name}
-                        </Label>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {task.description}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+        <TabsContent value="tasks" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle>Task Management</CardTitle>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setEditingTasks(!editingTasks)
+                      if (!editingTasks) {
+                        setSelectedTasks(currentJobCard.tasks.map(task => task.taskId || ''))
+                      }
+                    }}
+                    disabled={hasAssignedTasks} // Disable if tasks are already assigned
+                  >
+                    {editingTasks ? 'Cancel' : 'Edit Tasks'}
+                  </Button>
+                  {currentJobCard.tasks.length > 0 && !hasAssignedTasks && currentJobCard.status === 'Created' && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleAutoAssign}
+                      disabled={autoAssigning || hasAssignedTasks}
+                    >
+                      <Wand2 className="h-4 w-4 mr-2" />
+                      {autoAssigning ? 'Assigning...' : 'Auto Assign'}
+                    </Button>
+                  )}
                 </div>
               </div>
-            ))}
-          </div>
-          
-          <div className="flex space-x-2">
-            <Button onClick={handleUpdateTasks}>
-              <Save className="h-4 w-4 mr-2" />
-              Update Tasks
-            </Button>
-            <Button variant="outline" onClick={() => {
-              setEditingTasks(false)
-              setSelectedTasks(currentJobCard.tasks.map(task => task.name))
-            }}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {currentJobCard.tasks.length === 0 ? (
-            <div className="text-center py-8">
-              <p className="text-muted-foreground">No tasks assigned to this job card.</p>
-              <Button 
-                variant="outline" 
-                className="mt-2"
-                onClick={() => setEditingTasks(true)}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Tasks
-              </Button>
-            </div>
-          ) : (
-            // Group tasks by job name
-            (() => {
-              // First, create a map to group tasks by their job name
-              const tasksByJob = new Map<string, typeof currentJobCard.tasks>()
-              
-              // Find which job each task belongs to
-              currentJobCard.tasks.forEach(task => {
-                for (const [jobName, jobTasks] of Object.entries(serviceJobs)) {
-                  if (jobTasks.some(jt => jt.name === task.name)) {
-                    if (!tasksByJob.has(jobName)) {
-                      tasksByJob.set(jobName, [])
-                    }
-                    tasksByJob.get(jobName)!.push(task)
-                    break
-                  }
-                }
-              })
-              
-              // Render grouped tasks
-              return Array.from(tasksByJob.entries()).map(([jobName, tasks]) => (
-                <div key={jobName} className="border rounded-lg p-4 space-y-3">
-                  <h3 className="font-semibold text-base text-primary">{jobName}</h3>
-                  <div className="space-y-2">
-                    {tasks.map((task) => (
-                      <div key={task.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                        <div className="flex items-center space-x-2">
-                          {task.isCompleted ? (
-                            <CheckCircle2 className="h-5 w-5 text-green-600" />
-                          ) : (
-                            <Clock className="h-5 w-5 text-muted-foreground" />
-                          )}
-                          <div>
-                            <span className={`font-medium ${task.isCompleted ? 'line-through text-muted-foreground' : ''}`}>
-                              {task.name}
-                            </span>
-                            <p className="text-sm text-muted-foreground">
-                              {task.description}
-                            </p>
-                          </div>
+            </CardHeader>
+            <CardContent>
+              {editingTasks ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {Object.entries(serviceJobs).map(([jobName, tasks]) => (
+                      <div key={jobName} className="space-y-2 p-3 border rounded-lg">
+                        <h4 className="font-medium text-sm">{jobName}</h4>
+                        <div className="space-y-2">
+                          {tasks.map((task) => (
+                            <div key={task.name} className="flex items-start space-x-2">
+                              <Checkbox
+                                id={task.name}
+                                checked={selectedTasks.includes(task.taskId)}
+                                onCheckedChange={() => handleTaskToggle(task.taskId)}
+                                className="mt-0.5"
+                              />
+                              <div className="flex-1">
+                                <Label htmlFor={task.name} className="text-xs font-medium leading-tight">
+                                  {task.name}
+                                </Label>
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                  {task.description}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                        {task.technician && (
-                          <Badge variant="secondary">
-                            {task.technician.name}
-                          </Badge>
-                        )}
                       </div>
                     ))}
                   </div>
+                  
+                  <div className="flex space-x-2">
+                    <Button onClick={handleUpdateTasks}>
+                      <Save className="h-4 w-4 mr-2" />
+                      Update Tasks
+                    </Button>
+                    <Button variant="outline" onClick={() => {
+                      setEditingTasks(false)
+                      setSelectedTasks(currentJobCard.tasks.map(task => task.taskId || ''))
+                    }}>
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
-              ))
-            })()
-          )}
-        </div>
-      )}
-    </CardContent>
-  </Card>
-</TabsContent>
+              ) : (
+                <div className="space-y-4">
+                  {currentJobCard.tasks.length === 0 ? (
+                    <div className="text-center py-8">
+                      <p className="text-muted-foreground">No tasks assigned to this job card.</p>
+                      <Button 
+                        variant="outline" 
+                        className="mt-2"
+                        onClick={() => setEditingTasks(true)}
+                        disabled={hasAssignedTasks} // Disable if tasks are already assigned
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add Tasks
+                      </Button>
+                    </div>
+                  ) : (
+                    // Group tasks by job name
+                    (() => {
+                      // First, create a map to group tasks by their job name
+                      const tasksByJob = new Map<string, typeof currentJobCard.tasks>()
+                      
+                      // Find which job each task belongs to
+                      currentJobCard.tasks.forEach(task => {
+                        for (const [jobName, jobTasks] of Object.entries(serviceJobs)) {
+                          if (jobTasks.some(jt => jt.name === task.name)) {
+                            if (!tasksByJob.has(jobName)) {
+                              tasksByJob.set(jobName, [])
+                            }
+                            tasksByJob.get(jobName)!.push(task)
+                            break
+                          }
+                        }
+                      })
+                      
+                      // Render grouped tasks
+                      return Array.from(tasksByJob.entries()).map(([jobName, tasks]) => (
+                        <div key={jobName} className="border rounded-lg p-4 space-y-3">
+                          <h3 className="font-semibold text-base text-primary">{jobName}</h3>
+                          <div className="space-y-2">
+                            {tasks.map((task) => (
+                              <div key={task.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                                <div className="flex items-center space-x-2">
+                                  {task.isCompleted ? (
+                                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                                  ) : (
+                                    <Clock className="h-5 w-5 text-muted-foreground" />
+                                  )}
+                                  <div>
+                                    <span className={`font-medium ${task.isCompleted ? 'line-through text-muted-foreground' : ''}`}>
+                                      {task.name}
+                                    </span>
+                                    <p className="text-sm text-muted-foreground">
+                                      {task.description}
+                                    </p>
+                                  </div>
+                                </div>
+                                {task.technician && (
+                                  <Badge variant="secondary">
+                                    {task.technician.name}
+                                  </Badge>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))
+                    })()
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         {showAssignmentTab && (
           <TabsContent value="assignment" className="space-y-4">
@@ -535,45 +553,117 @@ export function JobCardDetails({ jobCard, onUpdate, onComplete }: JobCardDetails
               <CardHeader>
                 <CardTitle>Task Assignment Overview</CardTitle>
                 <CardDescription>
-                  View assigned technicians for each task
+                  View assigned technicians with timing and ratings for each task
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {currentJobCard.tasks.map((task) => (
-                    <div key={task.id} className="flex items-center justify-between p-4 border rounded-lg bg-muted/10">
-                      <div className="space-y-1">
-                        <div className="flex items-center space-x-2">
-                          {task.isCompleted ? (
-                            <CheckCircle2 className="h-5 w-5 text-green-600" />
-                          ) : (
-                            <Clock className="h-5 w-5 text-muted-foreground" />
-                          )}
-                          <span className={`font-medium ${task.isCompleted ? 'line-through text-muted-foreground' : ''}`}>
-                            {task.name}
-                          </span>
-                        </div>
-                        <p className="text-sm text-muted-foreground ml-7">
-                          {task.description}
-                        </p>
-                      </div>
-                      
-                      <div className="text-right">
-                        {task.technician ? (
+                  {[...currentJobCard.tasks]
+                    .sort((a, b) => {
+                      const aTime = a.startTime ? new Date(a.startTime).getTime() : Infinity
+                      const bTime = b.startTime ? new Date(b.startTime).getTime() : Infinity
+                      return aTime - bTime
+                    })
+                    .map((task) => (
+                      <div key={task.id} className="flex items-start justify-between p-4 border rounded-lg bg-muted/10">
+                        <div className="space-y-2 flex-1">
                           <div className="flex items-center space-x-2">
-                            <UserCheck className="h-4 w-4 text-blue-600" />
-                            <Badge variant="secondary" className="font-medium">
-                              {task.technician.name}
-                            </Badge>
+                            {task.isCompleted ? (
+                              <CheckCircle2 className="h-5 w-5 text-green-600" />
+                            ) : (
+                              <Clock className="h-5 w-5 text-muted-foreground" />
+                            )}
+                            <span className={`font-medium ${task.isCompleted ? 'line-through text-muted-foreground' : ''}`}>
+                              {task.name}
+                            </span>
                           </div>
-                        ) : (
-                          <Badge variant="outline" className="text-muted-foreground">
-                            Unassigned
-                          </Badge>
-                        )}
+                          <p className="text-sm text-muted-foreground ml-7">
+                            {task.description}
+                          </p>
+                          
+                          {/* Timing Information */}
+                          {(task.startTime || task.endTime) && (
+                            <div className="ml-7 space-y-1">
+                              {task.startTime && (
+                                <div className="flex items-center text-sm text-muted-foreground">
+                                  <Clock className="h-3 w-3 mr-2" />
+                                  <span className="font-medium">Start:</span>
+                                  <span className="ml-1">{extractTimeFromISO(task.startTime)} IST</span>
+                                </div>
+                              )}
+                              {task.endTime && (
+                                <div className="flex items-center text-sm text-muted-foreground">
+                                  <Clock className="h-3 w-3 mr-2" />
+                                  <span className="font-medium">End:</span>
+                                  <span className="ml-1">{extractTimeFromISO(task.endTime)} IST</span>
+                                </div>
+                              )}
+                              {task.duration && (
+                                <div className="flex items-center text-sm text-muted-foreground">
+                                  <Clock className="h-3 w-3 mr-2" />
+                                  <span className="font-medium">Duration:</span>
+                                  <span className="ml-1">{task.duration}h</span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        
+                        <div className="text-right space-y-2">
+                          {task.technician ? (
+                            <div className="space-y-2">
+                              <div className="flex items-center space-x-2">
+                                <UserCheck className="h-4 w-4 text-blue-600" />
+                                <Badge variant="secondary" className="font-medium">
+                                  {task.technician.name}
+                                </Badge>
+                              </div>
+                              
+                              {/* Technician Rating */}
+                              {(() => {
+                                const technician = employees.find(emp => emp.id === task.technician?.id)
+                                return technician ? (
+                                  <div className="flex items-center justify-end space-x-1">
+                                    <span className="text-xs text-muted-foreground">Rating:</span>
+                                    <div className="flex items-center space-x-1">
+                                      {renderSkillStars(technician.skillLevel)}
+                                      <span className="text-xs text-muted-foreground ml-1">
+                                        ({technician.skillLevel}/5)
+                                      </span>
+                                    </div>
+                                  </div>
+                                ) : null
+                              })()}
+                              
+                              {/* Technician Expertise Preview */}
+                              {(() => {
+                                const technician = employees.find(emp => emp.id === task.technician?.id)
+                                return technician && technician.expertise.length > 0 ? (
+                                  <div className="text-right">
+                                    <div className="flex flex-wrap justify-end gap-1 max-w-xs">
+                                      {technician.expertise.slice(0, 2).map((skill, index) => (
+                                        <Badge key={index} variant="outline" className="text-xs">
+                                          {skill}
+                                        </Badge>
+                                      ))}
+                                      {technician.expertise.length > 2 && (
+                                        <Badge variant="outline" className="text-xs bg-muted">
+                                          +{technician.expertise.length - 2}
+                                        </Badge>
+                                      )}
+                                    </div>
+                                  </div>
+                                ) : null
+                              })()}
+                            </div>
+                          ) : (
+                            <Badge variant="outline" className="text-muted-foreground">
+                              Unassigned
+                            </Badge>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
                 </div>
               </CardContent>
             </Card>

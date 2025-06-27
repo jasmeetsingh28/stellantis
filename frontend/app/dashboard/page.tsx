@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { JobCardForm } from '@/components/forms/job-card-form'
 import { JobCardDetails } from '@/components/job-card/job-card-details'
+import { JobCard } from '@/lib/types'
 import {
   Plus,
   Search,
@@ -22,31 +23,9 @@ import {
   CheckCircle2,
   Shuffle
 } from 'lucide-react'
-import { toast } from 'sonner'
+import { toast } from 'sonner'  
 import { format } from 'date-fns'
 import MainLayout from '@/components/MainLayout'
-
-interface JobCard {
-  id: number
-  customerName: string
-  customerPhone: string
-  carDetails: string
-  carNumber: string
-  status: 'Created' | 'InProgress' | 'Completed'
-  createdAt: string
-  tasks: Array<{
-    id: number
-    taskId?: string
-    name: string
-    description: string
-    isCompleted: boolean
-    technician?: {
-      id: number
-      name: string
-      username: string
-    }
-  }>
-}
 
 export default function DashboardPage() {
   const [jobCards, setJobCards] = useState<JobCard[]>([])
@@ -55,6 +34,7 @@ export default function DashboardPage() {
   const [selectedJobCard, setSelectedJobCard] = useState<JobCard | null>(null)
   const [showNewJobCard, setShowNewJobCard] = useState(false)
   const [autoAssignTime, setAutoAssignTime] = useState('')
+  const [autoAssigning, setAutoAssigning] = useState(false)
 
   const fetchJobCards = async () => {
     try {
@@ -104,8 +84,12 @@ export default function DashboardPage() {
 
   const handleCompleteJobCard = async (jobCardId: number) => {
     try {
-      const response = await fetch(`/api/jobcards/${jobCardId}/complete`, {
-        method: 'PATCH'
+      const response = await fetch(`/api/jobcards/${jobCardId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ status: 'Completed' })
       })
 
       if (response.ok) {
@@ -122,6 +106,7 @@ export default function DashboardPage() {
   }
 
   const handleAutoAssign = async () => {
+    setAutoAssigning(true)
     try {
       const createdJobCards = jobCards.filter(
         jobCard => jobCard.status === 'Created'
@@ -137,29 +122,39 @@ export default function DashboardPage() {
         return
       }
 
+      // Call our own API instead of external service directly
       const response = await fetch('/api/jobcards/auto-assign', {
         method: 'POST',
-        headers: {
+        headers: {  
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          jobCards: createdJobCards,
+          jobCardIds: createdJobCards.map(jc => jc.id),
           scheduledTime: autoAssignTime
         })
       })
 
+      const responseData = await response.json()
+
+      console.log('External API Payload:', responseData.payload)
+
       if (response.ok) {
+        const result = await response.json()
+        
         toast.success(
-          `Job cards scheduled for auto-assignment at ${autoAssignTime}`
+          `${result.summary.tasks_scheduled} tasks scheduled successfully!`
         )
         fetchJobCards()
-        setAutoAssignTime('') // Reset time picker
+        setAutoAssignTime('')
       } else {
-        toast.error('Failed to auto-assign job cards')
+        const errorData = await response.json()
+        toast.error(errorData.error || 'Failed to auto-assign job cards')
       }
     } catch (error) {
       console.error('Auto assign error:', error)
       toast.error('Failed to auto-assign job cards')
+    } finally {
+      setAutoAssigning(false)
     }
   }
 
@@ -209,9 +204,12 @@ export default function DashboardPage() {
                         onChange={e => setAutoAssignTime(e.target.value)}
                         className="w-auto"
                       />
-                      <Button onClick={handleAutoAssign} disabled={!autoAssignTime}>
+                      <Button 
+                        onClick={handleAutoAssign} 
+                        disabled={!autoAssignTime || autoAssigning}
+                      >
                         <Shuffle className="h-4 w-4 mr-2" />
-                        Auto Assign
+                        {autoAssigning ? 'Assigning...' : 'Auto Assign'}
                       </Button>
                     </div>
 

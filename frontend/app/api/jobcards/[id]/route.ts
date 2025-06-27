@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getJobCardById, updateJobCardStatus, updateJobCard } from '@/lib/db'
+import { getJobCardById, updateJobCard } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
-export const runtime = 'edge' // Optional: If you want to use edge runtime
 
 export async function GET(
   request: NextRequest,
@@ -52,7 +51,6 @@ export async function PUT(
 ) {
   try {
     const user = await getAuthUser(request)
-    
     if (!user || user.role !== 'Manager') {
       return NextResponse.json(
         { error: 'Unauthorized' },
@@ -98,6 +96,50 @@ export async function PUT(
     
     return NextResponse.json(
       { error: 'Failed to update job card' },
+      { status: 500 }
+    )
+  }
+}
+
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const user = await getAuthUser(request)
+    if (!user || user.role !== 'Manager') {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 403 }
+      )
+    }
+
+    const jobCardId = parseInt(params.id)
+    if (isNaN(jobCardId)) {
+      return NextResponse.json(
+        { error: 'Invalid job card ID' },
+        { status: 400 }
+      )
+    }
+
+    const { status } = await request.json()
+    
+    if (!status || !['Created', 'InProgress', 'Completed'].includes(status)) {
+      return NextResponse.json(
+        { error: 'Invalid status' },
+        { status: 400 }
+      )
+    }
+
+    // Update job card status using existing updateJobCard function
+    const jobCard = await updateJobCard(jobCardId, { status })
+    
+    return NextResponse.json({ jobCard })
+  } catch (error) {
+    console.error('PATCH job card API error:', error)
+    return NextResponse.json(
+      { error: 'Failed to update job card status' },
       { status: 500 }
     )
   }

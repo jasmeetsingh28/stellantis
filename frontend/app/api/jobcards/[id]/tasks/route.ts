@@ -3,7 +3,6 @@ import { updateJobCardTasks } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
-export const runtime = 'edge' // Optional: If you want to use edge runtime
 
 export async function PUT(
   request: NextRequest,
@@ -11,7 +10,7 @@ export async function PUT(
 ) {
   try {
     const user = await getAuthUser(request)
-    
+    console.log(user?.role)
     if (!user || user.role !== 'Manager') {
       return NextResponse.json(
         { error: 'Unauthorized' },
@@ -35,7 +34,7 @@ export async function PUT(
         { status: 400 }
       )
     }
-
+    console.log("selected tasks are : " + selectedTasks)
     const jobCard = await updateJobCardTasks(jobCardId, selectedTasks)
     
     return NextResponse.json({ jobCard })
