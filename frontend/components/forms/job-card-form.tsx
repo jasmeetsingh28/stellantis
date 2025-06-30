@@ -148,72 +148,61 @@ export function JobCardForm({ onSuccess }: JobCardFormProps) {
     }
   };
 
-  const handleCreateAndAutoAssign = async (data: JobCardFormData) => {
-    setLoading(true);
-    setAutoAssigning(true);
+const handleCreateAndAutoAssign = async (data: JobCardFormData) => {
+  setLoading(true);
+  setAutoAssigning(true);
 
-    let newJobCard: NewJobCardResponse | null = null;
+  let newJobCard: NewJobCardResponse | null = null;
 
-    // Step 1: Create the Job Card. This is a mandatory step.
-    try {
-      const result = await createJobCard(data);
-      newJobCard = result.jobCard || result; // Handle different response formats
-      
-      if (!newJobCard || !newJobCard.id) {
-        throw new Error('Job card creation returned invalid data');
-      }
-      
-      toast.success('Job card created successfully');
-    } catch (error) {
-      console.error('Job card creation failed:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to create job card');
-      setLoading(false);
-      setAutoAssigning(false);
-      return; // Stop here if job card creation failed
+  try {
+    const result = await createJobCard(data);
+    newJobCard = result.jobCard || result;
+    if (!newJobCard || !newJobCard.id) throw new Error('Job card creation returned invalid data');
+    toast.success('Job card created successfully');
+  } catch (error) {
+    console.error('Job card creation failed:', error);
+    toast.error(error instanceof Error ? error.message : 'Failed to create job card');
+    setLoading(false);
+    setAutoAssigning(false);
+    return;
+  }
+
+  try {
+    const scheduleResponse = await fetch('/api/jobcards/auto-assign', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jobCardIds: [newJobCard.id],
+        scheduledTime: new Date().toTimeString().slice(0, 5),
+      }),
+    });
+    
+    const responseData = await scheduleResponse.json();
+    console.log('External API Payload:', responseData.payload);
+    
+    if (!scheduleResponse.ok) {
+      throw new Error(responseData.error || 'Auto-assignment failed');
     }
-
-    // Step 2: Attempt to auto-assign. This is an optional step.
-    // We use a nested try/catch to handle failure gracefully.
-    try {
-      const scheduleResponse = await fetch('/api/jobcards/auto-assign', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jobCardIds: [newJobCard.id],
-          scheduledTime: new Date().toTimeString().slice(0, 5),
-        }),
-      });
-
-      const responseData = await scheduleResponse.json()
-
-      console.log('External API Payload:', responseData.payload)
-
-      if (!scheduleResponse.ok) {
-        const errorData = await scheduleResponse.json();
-        throw new Error(errorData.error || 'Auto-assignment failed');
-      }
-
-      const scheduleData = await scheduleResponse.json();
-
-      if (scheduleData.summary?.tasks_scheduled > 0) {
-        toast.success(`Job card created and ${scheduleData.summary.tasks_scheduled} tasks auto-assigned successfully!`);
-      } else {
-        toast.warning('Job card created, but no tasks were scheduled for auto-assignment.');
-      }
-    } catch (scheduleError) {
-      console.error("Auto-assignment failed:", scheduleError);
-      toast.warning('Job card was created successfully, but auto-assignment failed. You can manually assign tasks later.');
-    } finally {
-      // This block runs whether auto-assign succeeded or failed.
-      // The form is closed and the dashboard is refreshed.
-      reset();
-      setSelectedJobs([]);
-      setSelectedTaskIds([]);
-      onSuccess();
-      setLoading(false);
-      setAutoAssigning(false);
+    
+    const tasksScheduled = responseData.summary?.tasks_scheduled || 0;
+    if (tasksScheduled > 0) {
+      toast.success(`Job card created and ${tasksScheduled} tasks auto-assigned successfully!`);
+    } else {
+      toast.warning('Job card created, but no tasks were scheduled for auto-assignment.');
     }
-  };
+  } catch (scheduleError) {
+    console.error('Auto-assignment failed:', scheduleError);
+    toast.warning('Job card was created successfully, but auto-assignment failed. You can manually assign tasks later.');
+  } finally {
+    reset();
+    setSelectedJobs([]);
+    setSelectedTaskIds([]);
+    onSuccess();
+    setLoading(false);
+    setAutoAssigning(false);
+  }
+};
+
 
   return (
     <div className="flex flex-col h-full max-h-[80vh]">

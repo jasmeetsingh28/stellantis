@@ -64,6 +64,7 @@ model Task {
   startTime    DateTime?
   endTime      DateTime?
   duration     Int?
+  suitability  Float?
   jobCardId    Int
   jobCard      JobCard  @relation(fields: [jobCardId], references: [id], onDelete: Cascade)
   technicianId Int?

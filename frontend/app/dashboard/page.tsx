@@ -105,58 +105,49 @@ export default function DashboardPage() {
     }
   }
 
-  const handleAutoAssign = async () => {
-    setAutoAssigning(true)
-    try {
-      const createdJobCards = jobCards.filter(
-        jobCard => jobCard.status === 'Created'
-      )
-
-      if (createdJobCards.length === 0) {
-        toast.info('No job cards available for auto-assignment')
-        return
-      }
-
-      if (!autoAssignTime) {
-        toast.warning('Please select a time for auto-assignment.')
-        return
-      }
-
-      // Call our own API instead of external service directly
-      const response = await fetch('/api/jobcards/auto-assign', {
-        method: 'POST',
-        headers: {  
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          jobCardIds: createdJobCards.map(jc => jc.id),
-          scheduledTime: autoAssignTime
-        })
-      })
-
-      const responseData = await response.json()
-
-      console.log('External API Payload:', responseData.payload)
-
-      if (response.ok) {
-        const result = await response.json()
-        
-        toast.success(
-          `${result.summary.tasks_scheduled} tasks scheduled successfully!`
-        )
-        fetchJobCards()
-        setAutoAssignTime('')
-      } else {
-        const errorData = await response.json()
-        toast.error(errorData.error || 'Failed to auto-assign job cards')
-      }
-    } catch (error) {
-      console.error('Auto assign error:', error)
-      toast.error('Failed to auto-assign job cards')
-    } finally {
-      setAutoAssigning(false)
+const handleAutoAssign = async () => {
+  setAutoAssigning(true);
+  try {
+    const createdJobCards = jobCards.filter(jobCard => jobCard.status === 'Created');
+    if (createdJobCards.length === 0) {
+      toast.info('No job cards available for auto-assignment');
+      return;
     }
+    if (!autoAssignTime) {
+      toast.warning('Please select a time for auto-assignment.');
+      return;
+    }
+    
+    const response = await fetch('/api/jobcards/auto-assign', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        jobCardIds: createdJobCards.map(jc => jc.id),
+        scheduledTime: autoAssignTime
+      })
+    });
+    
+    const responseData = await response.json();
+    console.log('External API Payload:', responseData.payload);
+    
+    if (response.ok) {
+      const tasksScheduled = responseData.summary?.tasks_scheduled || 0;
+      toast.success(`${tasksScheduled} tasks scheduled successfully!`);
+      fetchJobCards();
+      setAutoAssignTime('');
+    } else {
+      toast.error(responseData.error || 'Failed to auto-assign job cards');
+    }
+  } catch (error) {
+    console.error('Auto-assign error:', error);
+    toast.error('An unexpected error occurred during auto-assignment');
+  } finally {
+    setAutoAssigning(false);
   }
+};
+
 
   const getStatusColor = (status: string) => {
     switch (status) {

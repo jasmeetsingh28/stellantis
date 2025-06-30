@@ -40,17 +40,7 @@ export async function POST(request: NextRequest) {
         status: 'Created'
       },
       include: {
-        tasks: {
-          include: {
-            technician: {
-              select: {
-                id: true,
-                name: true,
-                username: true
-              }
-            }
-          }
-        }
+        tasks: true
       }
     })
     console.log("✅ Found job cards:", jobCards.length)
@@ -63,103 +53,41 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // 2. Fetch all technicians with their current task assignments
-    console.log("4. Fetching technicians from database...")
-    const users = await db.user.findMany({
-      where: {
-        role: 'Technician'
-      },
-      include: {
-        tasks: {
-          where: {
-            isCompleted: false
-          },
-          include: {
-            jobCard: {
-              select: {
-                id: true,
-                customerName: true,
-                carNumber: true
-              }
-            }
+    // 2. Format data for external API call - NEW SIMPLIFIED FORMAT
+    console.log("4. Formatting payload for external API...")
+    
+    // Create a flat array of job card entries for each task
+    const jobCardEntries: any[] = []
+    
+    jobCards.forEach(jobCard => {
+      jobCard.tasks.forEach(task => {
+        jobCardEntries.push({
+          id: jobCard.id.toString(),
+          status: jobCard.status,
+          createdAt: jobCard.createdAt.toISOString(),
+          tasks: {
+            id: task.id.toString(),
+            taskId: task.taskId || `J${jobCard.id}T${task.id}`
           }
-        }
-      }
+        })
+      })
     })
-    console.log("✅ Found technicians:", users.length)
 
-    // 3. Format data for external API call
-    console.log("5. Formatting payload for external API...")
     payloadForExternalAPI = {
       scheduledTime,
-      jobCards: jobCards.map(jobCard => ({
-        id: jobCard.id,
-        customerName: jobCard.customerName,
-        customerPhone: jobCard.customerPhone,
-        carDetails: jobCard.carDetails,
-        carNumber: jobCard.carNumber,
-        status: jobCard.status,
-        createdAt: jobCard.createdAt,
-        tasks: jobCard.tasks.map(task => ({
-          id: task.id,
-          taskId: task.taskId || `T${task.id}`,
-          name: task.name || '',
-          description: task.description || '',
-          isCompleted: task.isCompleted || false,
-          startTime: task.startTime || new Date().toISOString(),
-          endTime: task.endTime || new Date(Date.now() + 3600000).toISOString(),
-          duration: task.duration || 60,
-          technician: task.technician ? {
-            id: task.technician.id,
-            name: task.technician.name,
-            username: task.technician.username
-          } : {
-            id: 0,
-            name: 'Unassigned',
-            username: 'unassigned'
-          }
-        }))
-      })),
-      users: users.reduce((acc, user) => {
-        acc[`user${user.id}`] = {
-          id: user.id,
-          name: user.name || '',
-          username: user.username || '',
-          role: user.role || 'Technician',
-          skillLevel: user.skillLevel || 'Junior',
-          availability: user.availability || 'Available',
-          expertise: user.expertise || '[]',
-          assignedTasks: user.tasks?.map(task => ({
-            id: task.id,
-            taskId: task.taskId || `T${task.id}`,
-            name: task.name || '',
-            description: task.description || '',
-            isCompleted: task.isCompleted || false,
-            startTime: task.startTime?.toISOString() || new Date().toISOString(),
-            endTime: task.endTime?.toISOString() || new Date(Date.now() + 3600000).toISOString(),
-            duration: task.duration || 60,
-            jobCard: task.jobCard,
-            technician: {
-              id: user.id,
-              name: user.name,
-              username: user.username
-            }
-          })) || []
-        }
-        return acc
-      }, {} as Record<string, any>)
+      jobCards: jobCardEntries
     }
 
     console.log("✅ Payload formatted successfully")
     console.log("📊 PAYLOAD SUMMARY:")
     console.log("- Scheduled Time:", payloadForExternalAPI.scheduledTime)
-    console.log("- Job Cards Count:", payloadForExternalAPI.jobCards.length)
-    console.log("- Users Count:", Object.keys(payloadForExternalAPI.users).length)
+    console.log("- Job Card Entries Count:", payloadForExternalAPI.jobCards.length)
+    console.log("Full Payload:", JSON.stringify(payloadForExternalAPI, null, 2))
 
-    console.log("6. Calling external scheduling API...")
+    console.log("5. Calling external scheduling API...")
 
     const externalResponse = await fetch('https://scheduler-service-442655136575.asia-south1.run.app/schedule-jobs/', {
-    // const externalResponse = await fetch('http://localhost:8000/', {
+    // const externalResponse = await fetch('http://127.0.0.1:8000/schedule-jobs/', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -180,122 +108,150 @@ export async function POST(request: NextRequest) {
     }
 
     const scheduleResult = await externalResponse.json()
-    console.log('✅ External API response received:', scheduleResult.length, 'scheduled tasks')
+    console.log('✅ External API response received:', JSON.stringify(scheduleResult, null, 2))
 
-    // 7. Process the optimized schedule - Updated for new response format
-    if (scheduleResult && Array.isArray(scheduleResult) && scheduleResult.length > 0) {
-      console.log("8. Processing scheduled tasks...")
+    // 6. Process the NEW response format
+    if (scheduleResult && scheduleResult.status === 'success') {
+      console.log("7. Processing scheduled tasks...")
       
       let updatedTasksCount = 0
       const updateErrors: string[] = []
+      let backlogCount = 0
 
-      for (const scheduledTask of scheduleResult) {
-        try {
-          console.log("📋 Processing task:", {
-            jobCardId: scheduledTask.Job_Card_ID,
-            taskId: scheduledTask.Task_ID,
-            technicianId: scheduledTask.Technician_ID,
-            startTime: scheduledTask.Start_Time,
-            endTime: scheduledTask.End_Time,
-            duration: scheduledTask.Duration_mins
-          })
-
-          // Find the task in database using jobCardId and taskId
-          const task = await db.task.findFirst({
-            where: {
+      // Process optimized_schedule array
+      if (scheduleResult.optimized_schedule && Array.isArray(scheduleResult.optimized_schedule)) {
+        for (const scheduledTask of scheduleResult.optimized_schedule) {
+          try {
+            console.log("📋 Processing scheduled task:", {
               jobCardId: scheduledTask.Job_Card_ID,
-              taskId: scheduledTask.Task_ID
+              taskId: scheduledTask.Task_ID,
+              technicianId: scheduledTask.Technician_ID,
+              startTime: scheduledTask.Start_Time,
+              endTime: scheduledTask.End_Time,
+              suitabilityScore: scheduledTask.Suitability_Score
+            })
+
+            // Find the task in database using jobCardId and taskId
+            const task = await db.task.findFirst({
+              where: {
+                jobCardId: parseInt(scheduledTask.Job_Card_ID),
+                taskId: scheduledTask.Task_ID
+              }
+            })
+
+            if (!task) {
+              console.error(`❌ Task not found: JobCard ${scheduledTask.Job_Card_ID}, TaskId ${scheduledTask.Task_ID}`)
+              updateErrors.push(`Task not found: JobCard ${scheduledTask.Job_Card_ID}, TaskId ${scheduledTask.Task_ID}`)
+              continue
             }
-          })
 
-          if (!task) {
-            console.error(`❌ Task not found: JobCard ${scheduledTask.Job_Card_ID}, TaskId ${scheduledTask.Task_ID}`)
-            updateErrors.push(`Task not found: JobCard ${scheduledTask.Job_Card_ID}, TaskId ${scheduledTask.Task_ID}`)
-            continue
-          }
-
-          // Extract technician ID (remove 'T' prefix)
-          let technicianId = null
-          if (scheduledTask.Technician_ID && typeof scheduledTask.Technician_ID === 'string' && scheduledTask.Technician_ID.startsWith('T')) {
-            const parsedId = parseInt(scheduledTask.Technician_ID.substring(1))
-            if (!isNaN(parsedId)) {
-              technicianId = parsedId
+            // Extract technician ID (remove 'T' prefix)
+            let technicianId = null
+            if (scheduledTask.Technician_ID && typeof scheduledTask.Technician_ID === 'string' && scheduledTask.Technician_ID.startsWith('T')) {
+              const parsedId = parseInt(scheduledTask.Technician_ID.substring(1))
+              if (!isNaN(parsedId)) {
+                technicianId = parsedId
+              }
+            } else if (typeof scheduledTask.Technician_ID === 'number') {
+              technicianId = scheduledTask.Technician_ID
             }
-          } else if (typeof scheduledTask.Technician_ID === 'number') {
-            technicianId = scheduledTask.Technician_ID
-          }
 
-          if (!technicianId) {
-            console.error(`❌ Invalid technician ID: ${scheduledTask.Technician_ID}`)
-            updateErrors.push(`Invalid technician ID: ${scheduledTask.Technician_ID}`)
-            continue
-          }
-
-          // Create proper DateTime objects for IST
-          // Assuming the times from external API are in HH:MM format for the scheduled date
-          const today = new Date()
-          const [startHour, startMinute] = scheduledTask.Start_Time.split(':').map(Number)
-          const [endHour, endMinute] = scheduledTask.End_Time.split(':').map(Number)
-          
-          const startTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), startHour, startMinute)
-          const endTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), endHour, endMinute)
-
-          // Update task with timing and assignment
-          await db.task.update({
-            where: { id: task.id },
-            data: {
-              technicianId: technicianId,
-              startTime: startTime,
-              endTime: endTime,
-              duration: scheduledTask.Duration_mins
+            if (!technicianId) {
+              console.error(`❌ Invalid technician ID: ${scheduledTask.Technician_ID}`)
+              updateErrors.push(`Invalid technician ID: ${scheduledTask.Technician_ID}`)
+              continue
             }
-          })
 
-          updatedTasksCount++
-          console.log(`✅ Updated task ${task.id} (${scheduledTask.Task_ID}) with technician ${technicianId}`)
+            // Create proper DateTime objects for IST
+            const today = new Date()
+            const [startHour, startMinute] = scheduledTask.Start_Time.split(':').map(Number)
+            const [endHour, endMinute] = scheduledTask.End_Time.split(':').map(Number)
+            
+            const startTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), startHour, startMinute)
+            const endTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), endHour, endMinute)
 
-        } catch (updateError) {
-          const errorMsg = `Failed to update task ${scheduledTask.Task_ID}: ${updateError instanceof Error ? updateError.message : 'Unknown error'}`
-          console.error(`❌ ${errorMsg}`)
-          updateErrors.push(errorMsg)
+            // Calculate duration in minutes
+            const durationMinutes = (endTime.getTime() - startTime.getTime()) / (1000 * 60)
+
+            // Update task with timing and assignment
+            await db.task.update({
+              where: { id: task.id },
+              data: {
+                technicianId: technicianId,
+                startTime: startTime,
+                endTime: endTime,
+                duration: Math.round(durationMinutes),
+                suitability: parseFloat(scheduledTask.Suitability_Score.toString())
+              }
+            })
+
+            updatedTasksCount++
+            console.log(`✅ Updated task ${task.id} (${scheduledTask.Task_ID}) with technician ${technicianId}`)
+
+          } catch (updateError) {
+            const errorMsg = `Failed to update task ${scheduledTask.Task_ID}: ${updateError instanceof Error ? updateError.message : 'Unknown error'}`
+            console.error(`❌ ${errorMsg}`)
+            updateErrors.push(errorMsg)
+          }
         }
       }
 
-      // 8. Update job card statuses to InProgress
-      console.log("9. Updating job card statuses to InProgress...")
-      await db.jobCard.updateMany({
-        where: {
-          id: { in: jobCardIds }
-        },
-        data: {
-          status: 'InProgress'
-        }
-      })
-      console.log(`✅ Updated ${jobCardIds.length} job card statuses to InProgress`)
+      // Count backlog tasks
+      if (scheduleResult.backlog && Array.isArray(scheduleResult.backlog)) {
+        backlogCount = scheduleResult.backlog.length
+        console.log(`📋 Backlog tasks: ${backlogCount}`)
+        
+        // Log backlog tasks for visibility
+        scheduleResult.backlog.forEach((backlogTask: any) => {
+          console.log(`⏳ Backlog task: JobCard ${backlogTask.Job_Card_ID}, TaskId ${backlogTask.Task_ID}`)
+        })
+      }
 
-      // 9. Return success response
-      console.log(`✅ Auto-assignment completed: ${updatedTasksCount} tasks updated, ${updateErrors.length} errors`)
+      // 7. Update job card statuses to InProgress (only if tasks were scheduled)
+      if (updatedTasksCount > 0) {
+        console.log("8. Updating job card statuses to InProgress...")
+        await db.jobCard.updateMany({
+          where: {
+            id: { in: jobCardIds }
+          },
+          data: {
+            status: 'InProgress'
+          }
+        })
+        console.log(`✅ Updated ${jobCardIds.length} job card statuses to InProgress`)
+      }
+
+      // 8. Return success response
+      console.log(`✅ Auto-assignment completed: ${updatedTasksCount} tasks scheduled, ${backlogCount} tasks in backlog, ${updateErrors.length} errors`)
       
       return NextResponse.json({
         message: 'Auto-assignment completed successfully',
         summary: {
           tasks_scheduled: updatedTasksCount,
+          tasks_backlogged: backlogCount,
           tasks_failed: updateErrors.length,
-          total_tasks: scheduleResult.length
+          total_tasks: (scheduleResult.optimized_schedule?.length || 0) + backlogCount
         },
-        optimized_schedule: scheduleResult,
+        optimized_schedule: scheduleResult.optimized_schedule || [],
+        backlog: scheduleResult.backlog || [],
         updateErrors: updateErrors.length > 0 ? updateErrors : undefined,
-        payload: payloadForExternalAPI  // Add this line
+        payload: payloadForExternalAPI
       })
 
     } else {
-      console.log("⚠️ No scheduled tasks returned from external API")
+      console.log("⚠️ No valid response or unsuccessful status from external API")
       return NextResponse.json({
         message: 'Auto-assignment completed but no tasks were scheduled',
-        summary: { tasks_scheduled: 0, tasks_backlogged: 0 },
+        summary: { 
+          tasks_scheduled: 0, 
+          tasks_backlogged: 0,
+          tasks_failed: 0,
+          total_tasks: 0
+        },
         optimized_schedule: [],
+        backlog: [],
         scheduleResult: scheduleResult,
-        payload: payloadForExternalAPI  // Add this line
+        payload: payloadForExternalAPI
       })
     }
 

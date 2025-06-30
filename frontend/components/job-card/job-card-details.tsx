@@ -126,53 +126,53 @@ export function JobCardDetails({ jobCard, onUpdate, onComplete }: JobCardDetails
     }
   }
 
-  const handleAutoAssign = async () => {
-    setAutoAssigning(true)
-    try {
-      if (currentJobCard.status !== 'Created') {
-        toast.warning('Only job cards with "Created" status can be auto-assigned')
-        return
-      }
-
-      // Call our own auto-assign API instead of external service directly
-      const response = await fetch('/api/jobcards/auto-assign', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          jobCardIds: [currentJobCard.id],
-          scheduledTime: new Date().toTimeString().slice(0, 5)
-        })
-      })
-            const responseData = await response.json()
-
-      console.log('External API Payload:', responseData.payload)
-
-      if (response.ok) {
-        const result = await response.json()
-        
-        toast.success(
-          `${result.summary.tasks_scheduled} tasks scheduled successfully!`
-        )
-        
-        // Fetch updated job card data
-        await fetchUpdatedJobCard()
-        
-        // Show assignment tab since tasks are now assigned
-        setShowAssignmentTab(true)
-        
-      } else {
-        const errorData = await response.json()
-        toast.error(errorData.error || 'Failed to auto-assign tasks')
-      }
-    } catch (error) {
-      console.error('Auto assign error:', error)
-      toast.error('Failed to auto-assign tasks')
-    } finally {
-      setAutoAssigning(false)
+const handleAutoAssign = async () => {
+  setAutoAssigning(true)
+  try {
+    if (currentJobCard.status !== 'Created') {
+      toast.warning('Only job cards with "Created" status can be auto-assigned')
+      return
     }
+
+    // Call our own auto-assign API instead of external service directly
+    const response = await fetch('/api/jobcards/auto-assign', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        jobCardIds: [currentJobCard.id],
+        scheduledTime: new Date().toTimeString().slice(0, 5)
+      })
+    })
+
+    const responseData = await response.json() // Only call response.json() once
+
+    console.log('External API Payload:', responseData.payload)
+
+    if (response.ok) {
+      // Use responseData directly since we already parsed it
+      toast.success(
+        `${responseData.summary.tasks_scheduled} tasks scheduled successfully!`
+      )
+      
+      // Fetch updated job card data
+      await fetchUpdatedJobCard()
+      
+      // Show assignment tab since tasks are now assigned
+      setShowAssignmentTab(true)
+      
+    } else {
+      // Use responseData since we already parsed it
+      toast.error(responseData.error || 'Failed to auto-assign tasks')
+    }
+  } catch (error) {
+    console.error('Auto assign error:', error)
+    toast.error('Failed to auto-assign tasks')
+  } finally {
+    setAutoAssigning(false)
   }
+}
 
   const handleUpdateJobCard = async () => {
     try {
@@ -609,59 +609,80 @@ export function JobCardDetails({ jobCard, onUpdate, onComplete }: JobCardDetails
                           )}
                         </div>
                         
-                        <div className="text-right space-y-2">
-                          {task.technician ? (
-                            <div className="space-y-2">
-                              <div className="flex items-center space-x-2">
-                                <UserCheck className="h-4 w-4 text-blue-600" />
-                                <Badge variant="secondary" className="font-medium">
-                                  {task.technician.name}
-                                </Badge>
-                              </div>
-                              
-                              {/* Technician Rating */}
-                              {(() => {
-                                const technician = employees.find(emp => emp.id === task.technician?.id)
-                                return technician ? (
-                                  <div className="flex items-center justify-end space-x-1">
-                                    <span className="text-xs text-muted-foreground">Rating:</span>
-                                    <div className="flex items-center space-x-1">
-                                      {renderSkillStars(technician.skillLevel)}
-                                      <span className="text-xs text-muted-foreground ml-1">
-                                        ({technician.skillLevel}/5)
-                                      </span>
-                                    </div>
-                                  </div>
-                                ) : null
-                              })()}
-                              
-                              {/* Technician Expertise Preview */}
-                              {(() => {
-                                const technician = employees.find(emp => emp.id === task.technician?.id)
-                                return technician && technician.expertise.length > 0 ? (
-                                  <div className="text-right">
-                                    <div className="flex flex-wrap justify-end gap-1 max-w-xs">
-                                      {technician.expertise.slice(0, 2).map((skill, index) => (
-                                        <Badge key={index} variant="outline" className="text-xs">
-                                          {skill}
-                                        </Badge>
-                                      ))}
-                                      {technician.expertise.length > 2 && (
-                                        <Badge variant="outline" className="text-xs bg-muted">
-                                          +{technician.expertise.length - 2}
-                                        </Badge>
-                                      )}
-                                    </div>
-                                  </div>
-                                ) : null
-                              })()}
-                            </div>
-                          ) : (
-                            <Badge variant="outline" className="text-muted-foreground">
-                              Unassigned
-                            </Badge>
-                          )}
-                        </div>
+<div className="text-right space-y-2">
+  {task.technician ? (
+    <div className="space-y-2">
+      <div className="flex items-center space-x-2">
+        <UserCheck className="h-4 w-4 text-blue-600" />
+        <Badge variant="secondary" className="font-medium">
+          {task.technician.name}
+        </Badge>
+      </div>
+      
+      {/* Suitability Score */}
+      {task.suitability !== null && task.suitability !== undefined && (
+        <div className="flex items-center justify-end space-x-1">
+          <span className="text-xs text-muted-foreground">Suitability:</span>
+          <div className="flex items-center">
+            <Badge 
+              variant="outline" 
+              className={`text-xs ${
+                task.suitability >= 0.8 ? 'bg-green-100 text-green-800' :
+                task.suitability >= 0.6 ? 'bg-yellow-100 text-yellow-800' :
+                'bg-red-100 text-red-800'
+              }`}
+            >
+              {(task.suitability * 100).toFixed(1)}%
+            </Badge>
+          </div>
+        </div>
+      )}
+      
+      {/* Timing Information */}
+      {(task.startTime || task.endTime) && (
+        <div className="text-xs text-muted-foreground space-y-1">
+          {task.startTime && (
+            <div className="flex items-center justify-end gap-1">
+              <Clock className="h-3 w-3" />
+              <span>{format(new Date(task.startTime), 'HH:mm')}</span>
+              {task.endTime && (
+                <>
+                  <span>-</span>
+                  <span>{format(new Date(task.endTime), 'HH:mm')}</span>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      
+      {/* Technician Expertise Preview */}
+      {(() => {
+        const technician = employees.find(emp => emp.id === task.technician?.id)
+        return technician && technician.expertise.length > 0 ? (
+          <div className="text-right">
+            <div className="flex flex-wrap justify-end gap-1 max-w-xs">
+              {technician.expertise.slice(0, 2).map((skill, index) => (
+                <Badge key={index} variant="outline" className="text-xs">
+                  {skill}
+                </Badge>
+              ))}
+              {technician.expertise.length > 2 && (
+                <Badge variant="outline" className="text-xs bg-muted">
+                  +{technician.expertise.length - 2}
+                </Badge>
+              )}
+            </div>
+          </div>
+        ) : null
+      })()}
+    </div>
+  ) : (
+    <Badge variant="outline" className="text-muted-foreground">
+      Unassigned
+    </Badge>
+  )}
+</div>
                       </div>
                     ))}
                 </div>

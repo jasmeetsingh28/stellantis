@@ -33,7 +33,7 @@ interface Task {
   isCompleted: boolean
   startTime: string | null
   endTime: string | null
-  duration: number | null
+  duration: number | null // This is in minutes
   jobCard: {
     id: number
     customerName: string
@@ -67,6 +67,15 @@ const extractDateFromISO = (isoString: string): string => {
 // Create ISO string for IST time without timezone conversion
 const createISTDateTime = (date: string, time: string): string => {
   return `${date}T${time}:00.000Z`
+}
+
+// Helper function to add minutes to a time string
+const addMinutesToTime = (timeString: string, minutes: number): string => {
+  const [hours, mins] = timeString.split(':').map(Number)
+  const totalMinutes = hours * 60 + mins + minutes
+  const newHours = Math.floor(totalMinutes / 60)
+  const newMins = totalMinutes % 60
+  return `${newHours.toString().padStart(2, '0')}:${newMins.toString().padStart(2, '0')}`
 }
 
 // 15-minute time slots from 9 AM to 8 PM
@@ -115,7 +124,7 @@ export default function TimesheetPage() {
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [scheduleForm, setScheduleForm] = useState({
     startTime: '',
-    duration: 1
+    duration: 15 // Duration in minutes
   })
 
   useEffect(() => {
@@ -171,19 +180,14 @@ export default function TimesheetPage() {
     }
   }
 
-  const updateTaskTiming = async (taskId: number, startTime: string, duration: number) => {
+  const updateTaskTiming = async (taskId: number, startTime: string, durationMinutes: number) => {
     try {
       // Use selected date and create IST datetime string
       const selectedDateString = format(selectedDate, 'yyyy-MM-dd')
       const startDateTime = createISTDateTime(selectedDateString, startTime)
       
-      // Calculate end time
-      const [hours, minutes] = startTime.split(':').map(Number)
-      const startMinutes = hours * 60 + minutes
-      const endMinutes = startMinutes + (duration * 60)
-      const endHours = Math.floor(endMinutes / 60)
-      const endMins = endMinutes % 60
-      const endTime = `${endHours.toString().padStart(2, '0')}:${endMins.toString().padStart(2, '0')}`
+      // Calculate end time by adding duration in minutes
+      const endTime = addMinutesToTime(startTime, durationMinutes)
       const endDateTime = createISTDateTime(selectedDateString, endTime)
 
       const response = await fetch(`/api/tasks/${taskId}/timing`, {
@@ -194,7 +198,7 @@ export default function TimesheetPage() {
         body: JSON.stringify({
           startTime: startDateTime,
           endTime: endDateTime,
-          duration
+          duration: durationMinutes // Send duration in minutes
         }),
       })
 
@@ -203,7 +207,8 @@ export default function TimesheetPage() {
         fetchData() // Refresh data
         setEditingTask(null)
       } else {
-        toast.error('Failed to update task schedule')
+        const errorData = await response.json()
+        toast.error(`Failed to update task schedule: ${errorData.error || 'Unknown error'}`)
       }
     } catch (error) {
       console.error('Error updating task timing:', error)
@@ -218,21 +223,18 @@ export default function TimesheetPage() {
     return Math.floor(totalMinutes / 15)
   }
 
-  // Calculate task position and styling
+  // Calculate task position and styling - Fixed to use duration in minutes
   const getTaskSpan = (task: Task) => {
-    if (!task.startTime || !task.endTime) return { startSlot: 0, span: 1 }
+    if (!task.startTime || !task.duration) return { startSlot: 0, span: 1 }
     
     // Extract time directly from ISO string without timezone conversion
     const taskStartTime = extractTimeFromISO(task.startTime)
-    const taskEndTime = extractTimeFromISO(task.endTime)
-    
     const startSlot = timeToSlotIndex(taskStartTime)
-    const endSlot = timeToSlotIndex(taskEndTime)
     
-    return {
-      startSlot,
-      span: Math.max(1, endSlot - startSlot) // Minimum 1 slot
-    }
+    // Calculate span based on duration in minutes (each slot is 15 minutes)
+    const span = Math.max(1, Math.ceil(task.duration / 15))
+    
+    return { startSlot, span }
   }
 
   const openEditDialog = (task: Task) => {
@@ -242,12 +244,12 @@ export default function TimesheetPage() {
       const taskStartTime = extractTimeFromISO(task.startTime)
       setScheduleForm({
         startTime: taskStartTime,
-        duration: task.duration || 1
+        duration: task.duration || 15 // Duration in minutes
       })
     } else {
       setScheduleForm({
         startTime: '09:00',
-        duration: 1
+        duration: 15 // Default 15 minutes
       })
     }
   }
@@ -398,7 +400,7 @@ export default function TimesheetPage() {
                             
                             {/* Render tasks as continuous blocks */}
                             {tasks
-                              .filter(task => task.technician?.id === technician.id && task.startTime && task.endTime)
+                              .filter(task => task.technician?.id === technician.id && task.startTime && task.duration)
                               .map((task) => {
                                 const { startSlot, span } = getTaskSpan(task)
                                 const color = jobCardColors[task.jobCard.id]
@@ -437,7 +439,10 @@ export default function TimesheetPage() {
                                               </div>
                                               <div className="text-[9px] opacity-75 truncate">
                                                 {task.startTime && extractTimeFromISO(task.startTime)} - 
-                                                {task.endTime && extractTimeFromISO(task.endTime)}
+                                                {task.startTime && task.duration && addMinutesToTime(extractTimeFromISO(task.startTime), task.duration)}
+                                              </div>
+                                              <div className="text-[9px] opacity-75 truncate">
+                                                {task.duration} min
                                               </div>
                                             </div>
                                             <div className="flex flex-col items-center ml-1">
@@ -471,11 +476,14 @@ export default function TimesheetPage() {
                                             <div>Customer: {task.jobCard.customerName}</div>
                                             <div>Vehicle: {task.jobCard.carNumber}</div>
                                             <div>Status: {task.isCompleted ? 'Completed' : 'In Progress'}</div>
-                                            {task.startTime && task.endTime && (
+                                            {task.startTime && task.duration && (
                                               <div>
                                                 Time: {extractTimeFromISO(task.startTime)} - 
-                                                {extractTimeFromISO(task.endTime)} (IST)
+                                                {addMinutesToTime(extractTimeFromISO(task.startTime), task.duration)} (IST)
                                               </div>
+                                            )}
+                                            {task.duration && (
+                                              <div>Duration: {task.duration} minutes</div>
                                             )}
                                             <div className="text-xs text-blue-200 mt-2">
                                               Click to edit schedule
@@ -570,17 +578,17 @@ export default function TimesheetPage() {
                 </div>
                 
                 <div>
-                  <Label htmlFor="duration">Duration (hours)</Label>
+                  <Label htmlFor="duration">Duration (minutes)</Label>
                   <Input
                     id="duration"
                     type="number"
-                    min="0.25"
-                    step="0.25"
+                    min="15"
+                    step="15"
                     value={scheduleForm.duration}
-                    onChange={(e) => setScheduleForm(prev => ({ ...prev, duration: parseFloat(e.target.value) || 0.25 }))}
+                    onChange={(e) => setScheduleForm(prev => ({ ...prev, duration: parseInt(e.target.value) || 15 }))}
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Set duration in hours (minimum 0.25 hours = 15 minutes). No maximum limit.
+                    Set duration in minutes (minimum 15 minutes, increments of 15).
                   </p>
                 </div>
               </div>

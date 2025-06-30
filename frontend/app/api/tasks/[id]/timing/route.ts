@@ -35,14 +35,31 @@ export async function PATCH(
       )
     }
 
-    // Convert string dates to Date objects if needed
+    // Validate duration is a positive number
+    const durationNumber = Number(duration)
+    if (isNaN(durationNumber) || durationNumber <= 0) {
+      return NextResponse.json(
+        { error: 'Duration must be a positive number' },
+        { status: 400 }
+      )
+    }
+
+    // Convert string dates to Date objects
     const startDate = new Date(startTime)
     const endDate = new Date(endTime)
+
+    // Validate dates
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+      return NextResponse.json(
+        { error: 'Invalid date format' },
+        { status: 400 }
+      )
+    }
 
     const task = await updateTaskTiming(taskId, {
       startTime: startDate,
       endTime: endDate,
-      duration: Number(duration)
+      duration: durationNumber // Store as number (in minutes)
     })
 
     return NextResponse.json({ task })
