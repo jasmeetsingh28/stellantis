@@ -10,28 +10,67 @@ from fastapi.responses import JSONResponse
 from typing import List, Optional, Any, Dict, Union
 from pydantic import BaseModel
 import uvicorn
-import asyncpg
-import asyncio
 
-# Updated Pydantic Models for multiple job cards
+# Pydantic Models for FastAPI
+
+# < Task 1>
+# Change the Pydantic Model schema to match the following
+
+# {
+#     "scheduledTime": "23:50",
+#     "jobCards": [{
+#         "id": "Job card Id",
+#         "status": "Created",
+#         "createdAt": "2025-06-18T22:02:37.485Z",
+#         "tasks": {
+#             "id": "UID",
+#             "taskId": "J1T1",
+#         }
+#     }]
+# }
+
+class Technician(BaseModel):
+    id: int
+    name: str
+    username: str
+
 class Task(BaseModel):
-    id: str  # UID
-    taskId: str  # J1T1
+    id: int
+    taskId: str
+    name: str = ""
+    description: str = ""
+    isCompleted: bool
+    startTime: Optional[str] = None
+    endTime: Optional[str] = None
+    duration: Optional[int] = None
+    technician: Optional[Technician] = None
 
 class JobCard(BaseModel):
-    id: str  # Job card Id
+    id: int
+    customerName: str
+    customerPhone: str
+    carDetails: str
+    carNumber: str
     status: str
     createdAt: str
-    tasks: Task  # Single task, not a list
+    tasks: List[Task]
+
+class User(BaseModel):
+    id: int
+    name: str
+    username: str
+    role: str
+    skillLevel: int
+    availability: str
+    expertise: List[str] = []
+    assignedTasks: List[Any] = []
 
 class JobPayload(BaseModel):
     scheduledTime: str
-    jobCards: List[JobCard]  # ← CHANGED: Now expects a list of JobCards
+    jobCards: List[JobCard]
+    users: Dict[str, User]
 
-# Database configuration
-DATABASE_URL = "postgresql://Garage_owner:npg_sDvw9XmgJfU5@ep-mute-dew-a1p2dqsa-pooler.ap-southeast-1.aws.neon.tech/Garage?sslmode=require"
-
-# COMPLETE TaskSchedulingOptimizer class with ALL constraints and PostgreSQL integration
+# Your TaskSchedulingOptimizer class (MODIFIED for FastAPI and JSON output)
 class TaskSchedulingOptimizer:
     def __init__(self):
         """Initialize the task scheduling optimizer"""
@@ -62,229 +101,26 @@ class TaskSchedulingOptimizer:
         self.technician_work_time = {}
         self.technician_pre_existing_work = {}
 
-    async def fetch_pre_assigned_tasks_from_db(self):
-        """CORRECTED: Fetch pre-assigned tasks from tasks table using your working query structure"""
-        print("🗄️ Fetching pre-assigned tasks from tasks table...")
+    def create_availability_matrix_from_json(self, json_payload):
+        """Create availability matrix from JSON payload with T001-T020 format"""
         
-        try:
-            # Connect to PostgreSQL
-            conn = await asyncpg.connect(DATABASE_URL)
-            
-            # Using your successful query structure but with async
-            query = """
-            SELECT 
-                t.id, 
-                t."taskId", 
-                t."technicianId", 
-                t."startTime", 
-                t."endTime",
-                t."jobCardId",
-                u.name as technician_name,
-                u.username as technician_username
-            FROM 
-                tasks t 
-            LEFT JOIN users u ON t."technicianId" = u.id
-            WHERE 
-                t."technicianId" IS NOT NULL
-                AND t."startTime"::date = CURRENT_DATE
-                AND t."isSelected" = true
-            ORDER BY t."technicianId", t."startTime"
-            """
-            
-            rows = await conn.fetch(query)
-            await conn.close()
-            
-            print(f"✅ Fetched {len(rows)} pre-assigned tasks from tasks table")
-            
-            # Convert to list of dictionaries
-            pre_assigned_tasks = []
-            for row in rows:
-                # Handle the datetime conversion properly
-                try:
-                    start_time = row['startTime']
-                    end_time = row['endTime']
-                    
-                    # Convert to ISO format if needed
-                    if hasattr(start_time, 'isoformat'):
-                        start_time_iso = start_time.isoformat() + 'Z'
-                        end_time_iso = end_time.isoformat() + 'Z'
-                    else:
-                        start_time_iso = str(start_time)
-                        end_time_iso = str(end_time)
-                    
-                    pre_assigned_tasks.append({
-                        'technician_id': row['technicianId'],
-                        'technician_name': row['technician_name'] or f"Technician_{row['technicianId']}",
-                        'technician_username': row['technician_username'] or f"tech_{row['technicianId']}",
-                        'start_time': start_time_iso,
-                        'end_time': end_time_iso,
-                        'task_id': row['taskId'],
-                        'job_card_id': str(row['jobCardId']) if row['jobCardId'] else 'Unknown',
-                        'task_db_id': row['id']
-                    })
-                except Exception as time_error:
-                    print(f"⚠️ Error processing task time for task {row['id']}: {time_error}")
-                    continue
-            
-            return pre_assigned_tasks
-            
-        except Exception as e:
-            print(f"❌ Error fetching from database: {e}")
-            # Fallback to empty list if database connection fails
-            return []
-
-
-
-
-
-    async def fetch_technicians_from_db(self):
-        """CORRECTED: Fetch technician information from users table with correct column names"""
-        print("👥 Fetching technicians from users table...")
-        
-        try:
-            conn = await asyncpg.connect(DATABASE_URL)
-            
-            query = """
-            SELECT 
-                id,
-                name,
-                username,
-                role,
-                "skillLevel",
-                availability,
-                expertise
-            FROM users
-            WHERE role = 'Technician'
-            ORDER BY id
-            """
-            
-            rows = await conn.fetch(query)
-            await conn.close()
-            
-            print(f"✅ Fetched {len(rows)} technicians from users table")
-            
-            # Convert to users format for compatibility
-            users = {}
-            for row in rows:
-                user_key = f"user{row['id']}"
-                users[user_key] = {
-                    'id': row['id'],
-                    'name': row['name'],
-                    'username': row['username'],
-                    'role': row['role'],
-                    'skillLevel': row['skillLevel'] if row['skillLevel'] else 1,
-                    'availability': row['availability'] if row['availability'] else 'Available',
-                    'expertise': list(row['expertise']) if row['expertise'] else [],
-                    'assignedTasks': []  # Will be populated from tasks array
-                }
-            
-            return users
-            
-        except Exception as e:
-            print(f"❌ Error fetching technicians from database: {e}")
-            # Fallback to default technicians
-            return self._get_default_technicians()
-
-
-
-
-
-    def _get_default_technicians(self):
-        """Fallback method to create default technicians if database fails"""
-        users = {}
-        for i in range(1, 21):  # T001 to T020
-            user_key = f"user{i}"
-            users[user_key] = {
-                'id': i,
-                'name': f't{i}',
-                'username': f't{i}',
-                'role': 'Technician',
-                'skillLevel': 1,
-                'availability': 'Available',
-                'expertise': [],
-                'assignedTasks': []
-            }
-        return users
-
-    def validate_and_fix_task_times(self, assigned_task):
-        """Validate and fix out-of-sequence task times"""
-        try:
-            start_time_str = assigned_task.get('startTime')
-            end_time_str = assigned_task.get('endTime')
-            
-            if not start_time_str or not end_time_str:
-                return None, None
-                
-            start_time = datetime.fromisoformat(start_time_str.replace('Z', '+00:00'))
-            end_time = datetime.fromisoformat(end_time_str.replace('Z', '+00:00'))
-            
-            # Fix out-of-sequence tasks
-            if end_time <= start_time:
-                print(f"🔧 Fixing out-of-sequence task {assigned_task['taskId']}")
-                duration = assigned_task.get('duration', 60)  # Default 60 minutes
-                end_time = start_time + timedelta(minutes=duration)
-            
-            # Ensure times are within working hours
-            working_start = start_time.replace(hour=self.start_hour, minute=0, second=0, microsecond=0)
-            working_end = start_time.replace(hour=self.end_hour, minute=0, second=0, microsecond=0)
-            
-            if start_time < working_start:
-                start_time = working_start
-            if end_time > working_end:
-                end_time = working_end
-            if start_time >= working_end:
-                return None, None  # Task completely outside working hours
-                
-            return start_time, end_time
-            
-        except Exception as e:
-            print(f"⚠️ Error validating task times: {e}")
-            return None, None
-
-    async def create_availability_matrix_from_db_and_payload(self, json_payload):
-        """MODIFIED: Create availability matrix from database pre-assigned tasks"""
-        
-        # Fetch technicians and pre-assigned tasks from database
-        users = await self.fetch_technicians_from_db()
-        pre_assigned_tasks = await self.fetch_pre_assigned_tasks_from_db()
-        
-        # Map pre-assigned tasks to technicians
-        for task in pre_assigned_tasks:
-            tech_id = task['technician_id']
-            user_key = f"user{tech_id}"
-            
-            if user_key in users:
-                # Create assigned task in the format expected by the optimizer
-                assigned_task = {
-                    'id': f"db_{task['job_card_id']}_{task['task_id']}",
-                    'taskId': task['task_id'],
-                    'startTime': task['start_time'],
-                    'endTime': task['end_time'],
-                    'jobCard': {
-                        'id': task['job_card_id'],
-                        'customerName': 'Database Task'
-                    },
-                    'technician': {
-                        'id': tech_id,
-                        'name': task['technician_name'],
-                        'username': task['technician_username']
-                    }
-                }
-                users[user_key]['assignedTasks'].append(assigned_task)
-
-        # Extract technician IDs
+        # Extract technician IDs from users data with T001 format
         technician_ids = []
-        for user_key, user_data in users.items():
+        for user_key, user_data in json_payload['users'].items():
             if user_data['role'] == 'Technician':
                 tech_id = f"T{user_data['id']:03d}"
                 technician_ids.append(tech_id)
 
+        # Sort technician IDs for consistent ordering
         technician_ids.sort(key=lambda x: int(x[1:]))
 
         # Create time slot columns (hourly format)
         time_columns = []
         for hour in range(self.start_hour, self.end_hour + 1):
             time_columns.append(f"{hour}:00")
+
+        # <Task 2 - Create availability matrix directly using postgresdb tables>
+        # Code added to test.ipynb - delete this file afterwords
 
         # Initialize availability matrix with all 1s (available)
         availability_data = []
@@ -298,32 +134,28 @@ class TaskSchedulingOptimizer:
 
         print(f"📊 Created initial availability matrix: {len(technician_ids)} technicians x {len(time_columns)} time slots")
 
-        # Process assigned tasks from database to mark unavailable slots
+        # Process assigned tasks to mark unavailable slots
         assigned_count = 0
-        out_of_sequence_count = 0
-        
-        for user_key, user_data in users.items():
-            if user_data['role'] == 'Technician' and user_data.get('assignedTasks'):
-                technician_id = f"T{user_data['id']:03d}"
-                
-                print(f"👤 Processing {len(user_data['assignedTasks'])} assigned tasks for {technician_id} ({user_data['name']})")
-                
-                for assigned_task in user_data['assignedTasks']:
-                    # Validate and fix task times
-                    start_time, end_time = self.validate_and_fix_task_times(assigned_task)
-                    
-                    if start_time is None or end_time is None:
-                        print(f"⚠️ Skipping invalid task {assigned_task.get('taskId', 'Unknown')} for {technician_id}")
-                        continue
-                    
-                    # Check if this was an out-of-sequence task that got fixed
-                    original_start = assigned_task.get('startTime')
-                    original_end = assigned_task.get('endTime')
-                    if original_start and original_end:
-                        orig_start = datetime.fromisoformat(original_start.replace('Z', '+00:00'))
-                        orig_end = datetime.fromisoformat(original_end.replace('Z', '+00:00'))
-                        if orig_end <= orig_start:
-                            out_of_sequence_count += 1
+
+        # < Task 3 - Get details of already assigned tasks from postgresdb table "tasks">
+
+        for job_card in json_payload['jobCards']:
+            for task in job_card['tasks']:
+                # FIXED: Skip tasks with null technician or technician id = 0
+                if (task.get('technician') is None or 
+                    task.get('startTime') is None or 
+                    task.get('endTime') is None or
+                    task['technician'] is None or
+                    task['technician']['id'] == 0):
+                    continue
+
+                try:
+                    technician_id = f"T{task['technician']['id']:03d}"
+                    start_time_str = task['startTime']
+                    end_time_str = task['endTime']
+
+                    start_time = datetime.fromisoformat(start_time_str.replace('Z', '+00:00'))
+                    end_time = datetime.fromisoformat(end_time_str.replace('Z', '+00:00'))
 
                     start_hour_slot = start_time.hour
                     end_hour_slot = end_time.hour
@@ -332,7 +164,7 @@ class TaskSchedulingOptimizer:
                         end_hour_slot = start_hour_slot + 1
 
                     current_hour = start_hour_slot
-                    while current_hour < end_hour_slot and current_hour < self.end_hour:
+                    while current_hour < end_hour_slot:
                         time_slot = f"{current_hour}:00"
 
                         tech_row = availability_df[availability_df['Technician ID'] == technician_id]
@@ -340,56 +172,54 @@ class TaskSchedulingOptimizer:
                             row_idx = tech_row.index[0]
                             availability_df.loc[row_idx, time_slot] = 0
                             assigned_count += 1
+                            print(f"🔒 Marked {technician_id} unavailable at {time_slot}")
 
                         current_hour += 1
+                        if current_hour > self.end_hour:
+                            break
 
-                    job_card_info = assigned_task.get('jobCard', {})
-                    print(f"   ✅ Task {assigned_task['taskId']} from Job Card {job_card_info.get('id', 'Unknown')}")
+                except Exception as e:
+                    print(f"⚠️ Error processing task {task.get('id', 'unknown')}: {e}")
+                    continue
 
-        print(f"✅ Processed {assigned_count} time slot assignments from database")
-        print(f"🔧 Fixed {out_of_sequence_count} out-of-sequence tasks")
-        
-        # Store users data for later use
-        self.users_data = users
-        
+        print(f"✅ Processed {assigned_count} time slot assignments")
         return availability_df
 
-    def extract_job_card_data_from_payload(self, json_payload):
-        """MODIFIED: Extract job card data from simplified payload structure with multiple job cards"""
-        print("📋 Extracting job card data from simplified payload...")
+    def extract_job_card_data_from_json(self, json_payload):
+        """FIXED: Extract job card data from JSON payload instead of CSV"""
+        print("📋 Extracting job card data from JSON payload...")
         
         job_card_data = []
         
-        # CHANGED: Handle multiple job cards structure
-        for job_card in json_payload['jobCards']:  # ← Now iterates over array
-            task = job_card['tasks']
-            scheduled_time = json_payload.get('scheduledTime', '09:00')
-            
-            job_card_data.append({
-                'Job Card Id': job_card['id'],
-                'Task_Id': task['taskId'],
-                'Task Name': task['taskId'],
-                'Car owner name': 'Customer',  # Default since not in payload
-                'vehicle number': 'Unknown',   # Default since not in payload
-                'carmake ': 'Unknown',         # Default since not in payload
-                'registered_time': scheduled_time
-            })
+        for job_card in json_payload['jobCards']:
+            for task in job_card['tasks']:
+                scheduled_time = json_payload.get('scheduledTime', '09:00')
+                
+                job_card_data.append({
+                    'Job Card Id': job_card['id'],
+                    'Task_Id': task['taskId'],
+                    'Task Name': task['taskId'],
+                    'Car owner name': job_card['customerName'],
+                    'vehicle number': job_card['carNumber'],
+                    'carmake ': job_card['carDetails'],
+                    'registered_time': scheduled_time
+                })
         
         job_cart_df = pd.DataFrame(job_card_data)
-        print(f"✅ Extracted {len(job_cart_df)} tasks from simplified payload")
+        print(f"✅ Extracted {len(job_cart_df)} tasks from JSON job cards")
         
         return job_cart_df
 
-    async def load_data(self, json_payload):
-        """MODIFIED: Load datasets with database integration"""
+    def load_data(self, json_payload):
+        """FIXED: Load datasets with JSON job card extraction"""
         print("📂 Loading datasets...")
 
         try:
             job_tasks_df = pd.read_csv('./data/Stellantis - Job Task Mapping (1).csv')
             print(f"✅ Loaded {len(job_tasks_df)} task definitions")
 
-            # Extract job card data from simplified payload
-            job_cart_df = self.extract_job_card_data_from_payload(json_payload)
+            # Extract job card data from JSON instead of loading CSV
+            job_cart_df = self.extract_job_card_data_from_json(json_payload)
 
             tech_attr_df = pd.read_csv('./data/Stellantis - Technician_Attributes_2 (3).csv')
             print(f"✅ Loaded {len(tech_attr_df)} technician records")
@@ -397,14 +227,15 @@ class TaskSchedulingOptimizer:
             score_df = pd.read_csv('./data/Stellantis - Skill Matrix (2).csv', index_col=0)
             print(f"✅ Loaded score matrix: {score_df.shape}")
 
-            # Create availability matrix from database and payload
-            availability_df = await self.create_availability_matrix_from_db_and_payload(json_payload)
+            # Create availability matrix from JSON payload
+            availability_df = self.create_availability_matrix_from_json(json_payload)
 
             return job_tasks_df, job_cart_df, tech_attr_df, score_df, availability_df
 
         except FileNotFoundError as e:
             print(f"❌ Error loading file: {e}")
             raise
+
 
     def _parse_registered_time_to_minutes(self, registered_time_str):
         """Parse registered time string to minutes from start of day"""
@@ -434,8 +265,8 @@ class TaskSchedulingOptimizer:
         except Exception as e:
             return self.start_hour * 60
 
-    def preprocess_data(self, job_tasks_df, job_cart_df, tech_attr_df, score_df, availability_df):
-        """MODIFIED: Preprocess data with database technician mapping"""
+    def preprocess_data(self, job_tasks_df, job_cart_df, tech_attr_df, score_df, availability_df, json_payload):
+        """FIXED: Preprocess data with correct technician mapping from JSON"""
         print("🔧 Preprocessing data...")
 
         self.availability_df = availability_df.copy()
@@ -448,20 +279,22 @@ class TaskSchedulingOptimizer:
         score_columns = [str(col).strip() for col in score_df.columns]
         self.technicians = score_columns[:len(present_techs)]
 
-        # Create technician name mapping using database user data
-        print("👥 Creating technician name mapping from database users...")
+        # FIXED: Create technician name mapping using JSON user data
+        print("👥 Creating technician name mapping from JSON users...")
         
-        for user_key, user_data in self.users_data.items():
+        json_tech_mapping = {}
+        for user_key, user_data in json_payload['users'].items():
             if user_data['role'] == 'Technician':
                 tech_id = f"T{user_data['id']:03d}"
                 tech_name = user_data['name']
-                if tech_id in self.technicians:
-                    self.technician_names[tech_id] = tech_name
-                    self.technician_ids[tech_name] = tech_id
+                json_tech_mapping[tech_id] = tech_name
 
-        # Fill in missing mappings
+        # Map technician names correctly
         for tech_id in self.technicians:
-            if tech_id not in self.technician_names:
+            if tech_id in json_tech_mapping:
+                self.technician_names[tech_id] = json_tech_mapping[tech_id]
+                self.technician_ids[json_tech_mapping[tech_id]] = tech_id
+            else:
                 self.technician_names[tech_id] = tech_id
                 self.technician_ids[tech_id] = tech_id
 
@@ -850,6 +683,7 @@ class TaskSchedulingOptimizer:
         # Store for reporting
         self.technician_total_workload = technician_total_workload
 
+
     def set_objective(self):
         """Set the optimization objective - COMPLETE VERSION FROM PASTE-2.TXT"""
         print("🎯 Setting optimization objective...")
@@ -882,6 +716,7 @@ class TaskSchedulingOptimizer:
             self.model.Maximize(sum(objective_terms))
             print(f"✅ Objective set with {len(objective_terms)} terms")
 
+
     def _get_suitability_score(self, original_task_id, tech):
         """Get suitability score from the score matrix"""
         if original_task_id in self.score_matrix.index and tech in self.score_matrix.columns:
@@ -910,7 +745,7 @@ class TaskSchedulingOptimizer:
             return False
 
     def extract_solution(self):
-        """Extract and format the solution as JSON with only required fields"""
+        """MODIFIED: Extract and format the solution as JSON instead of DataFrame"""
         print("📊 Extracting solution...")
 
         schedule = []
@@ -929,24 +764,46 @@ class TaskSchedulingOptimizer:
                             duration = task_info['duration']
                             end_time = start_time + duration
 
-                            # MODIFIED: Only include required fields
+                            tech_name = self.technician_names.get(tech, tech)
+                            formatted_tech_name = self._format_technician_name(tech_name)
+
+                            # < Task 4 - Modify this> 
+                            # schedule.append({
+                            #     'Job_Card_ID': ,
+                            #     'Task_ID': 'j1t1',
+                            #     'Technician_ID': ,
+                            #     'Start_Time': ,
+                            #     'End_time': ,
+                            #     'Suitability_Score': ,
+                            #     'Registered_Time': ,
+                            # })
+
                             schedule.append({
                                 'Job_Card_ID': task_info['job_card_id'],
+                                'Job_ID': task_info['original_job_id'],
                                 'Task_ID': task_info['original_task_id'],
+                                'Task_Name': task_info['task_name'],
+                                'Car_Owner': task_info['car_owner'],
+                                'Vehicle_Number': task_info['vehicle_number'],
+                                'Car_Make': task_info['carmake'],
                                 'Technician_ID': tech,
+                                'Technician_Name': formatted_tech_name,
                                 'Start_Time': f"{start_time//60:02d}:{start_time%60:02d}",
                                 'End_Time': f"{end_time//60:02d}:{end_time%60:02d}",
+                                'Duration_mins': duration,
+                                'Start_Time_mins': start_time,
+                                'Sequence': task_info['sequence'],
                                 'Suitability_Score': self._get_suitability_score(task_info['original_task_id'], tech),
                                 'Registered_Time': f"{task_info['registered_time_minutes']//60:02d}:{task_info['registered_time_minutes']%60:02d}"
                             })
                             break
 
-        schedule_sorted = sorted(schedule, key=lambda x: (x['Job_Card_ID'], x['Task_ID'], x['Start_Time']))
+        # CHANGED: Return JSON list instead of DataFrame
+        schedule_sorted = sorted(schedule, key=lambda x: (x['Job_Card_ID'], x['Job_ID'], x['Sequence'], x['Start_Time_mins']))
         return schedule_sorted, scheduled_task_ids
 
-
     def create_backlog(self, scheduled_task_ids):
-        """Create backlog for unscheduled tasks as JSON with only required fields"""
+        """Create backlog for unscheduled tasks as JSON"""
         scheduled_task_set = set(scheduled_task_ids)
         unscheduled_tasks = [task for task in self.tasks if task not in scheduled_task_set]
         
@@ -954,15 +811,21 @@ class TaskSchedulingOptimizer:
         for unique_task_id in unscheduled_tasks:
             info = self.task_info[unique_task_id]
             
-            # MODIFIED: Only include required fields
             backlog_data.append({
                 'Job_Card_ID': info['job_card_id'],
+                'Job_ID': info['original_job_id'],
                 'Task_ID': info['original_task_id'],
-                'Registered_Time': f"{info['registered_time_minutes']//60:02d}:{info['registered_time_minutes']%60:02d}"
+                'Task_Name': info['task_name'],
+                'Car_Owner': info['car_owner'],
+                'Vehicle_Number': info['vehicle_number'],
+                'Car_Make': info['carmake'],
+                'Duration_mins': info['duration'],
+                'Sequence': info['sequence'],
+                'Registered_Time': f"{info['registered_time_minutes']//60:02d}:{info['registered_time_minutes']%60:02d}",
+                'Reason_Unscheduled': "Resource constraints, registered time conflict, workload balancing, or Job Card overlap prevention"
             })
         
         return backlog_data
-
 
     def _format_technician_name(self, name):
         """Format technician name"""
@@ -983,14 +846,14 @@ class TaskSchedulingOptimizer:
 
 # FastAPI app
 app = FastAPI(
-    title="Task Scheduling Optimizer API with PostgreSQL",
-    description="Automotive service task scheduling optimization with PostgreSQL integration and complete constraints",
-    version="3.0.0"
+    title="Task Scheduling Optimizer API",
+    description="Automotive service task scheduling optimization with workload balancing",
+    version="1.0.0"
 )
 
 @app.get("/")
 async def root():
-    return {"message": "Task Scheduling Optimizer API with PostgreSQL and Complete Constraints", "status": "running"}
+    return {"message": "Task Scheduling Optimizer API", "status": "running"}
 
 @app.get("/health")
 async def health_check():
@@ -999,10 +862,10 @@ async def health_check():
 @app.post("/schedule-jobs/", status_code=200)
 async def schedule_jobs(payload: JobPayload):
     """
-    Optimize task scheduling with PostgreSQL integration, complete constraints, and multiple job cards support
+    Optimize task scheduling with JSON payload - Returns JSON optimized schedule
     """
     print("=" * 80)
-    print("🚀 Received request for /schedule-jobs/ with PostgreSQL integration and ALL constraints")
+    print("🚀 Received request for /schedule-jobs/")
     print("=" * 80)
 
     optimizer = TaskSchedulingOptimizer()
@@ -1011,11 +874,11 @@ async def schedule_jobs(payload: JobPayload):
         # Convert payload to dictionary
         json_payload_dict = payload.model_dump()
         
-        # Load data with PostgreSQL integration
-        data = await optimizer.load_data(json_payload_dict)
+        # Load data with JSON payload (no CSV job card loading)
+        data = optimizer.load_data(json_payload_dict)
         
-        # Preprocess data
-        optimizer.preprocess_data(*data)
+        # Pass json_payload to preprocess_data for technician mapping
+        optimizer.preprocess_data(*data, json_payload_dict)
         optimizer.setup_time_slots()
         optimizer.create_variables()
         optimizer.add_constraints()
@@ -1024,31 +887,73 @@ async def schedule_jobs(payload: JobPayload):
         if not optimizer.solve():
             raise HTTPException(status_code=500, detail="Optimization failed to find a solution.")
 
-        # Extract solution
+        # CHANGED: extract_solution now returns JSON list instead of DataFrame
         optimized_schedule_json, scheduled_task_ids = optimizer.extract_solution()
 
         if len(optimized_schedule_json) > 0:
             backlog = optimizer.create_backlog(scheduled_task_ids)
             
+            # Calculate workload summary
+            workload_summary = {}
+            for task_assignment in optimized_schedule_json:
+                tech_name = task_assignment['Technician_Name']
+                duration = task_assignment['Duration_mins']
+                
+                if tech_name not in workload_summary:
+                    workload_summary[tech_name] = {
+                        'new_assigned': 0,
+                        'pre_existing': 0,
+                        'total': 0
+                    }
+                
+                workload_summary[tech_name]['new_assigned'] += duration
+
+            # Add pre-existing work to summary
+            for tech_id in optimizer.technicians:
+                tech_name = optimizer.technician_names.get(tech_id, tech_id)
+                pre_existing = optimizer.technician_pre_existing_work.get(tech_id, 0)
+                
+                if tech_name not in workload_summary:
+                    workload_summary[tech_name] = {
+                        'new_assigned': 0,
+                        'pre_existing': pre_existing,
+                        'total': pre_existing
+                    }
+                else:
+                    workload_summary[tech_name]['pre_existing'] = pre_existing
+                    workload_summary[tech_name]['total'] = workload_summary[tech_name]['new_assigned'] + pre_existing
+
             response_data = {
                 "status": "success",
-                "optimized_schedule": optimized_schedule_json,
-                
-                "backlog": backlog
+                "message": "Optimization completed successfully.",
+                "optimized_schedule": optimized_schedule_json,  # JSON format instead of CSV
+                "summary": {
+                    "total_tasks": len(optimizer.tasks),
+                    "scheduled_tasks": len(optimized_schedule_json),
+                    "backlog_tasks": len(backlog),
+                    "success_rate": f"{len(optimized_schedule_json)/len(optimizer.tasks)*100:.1f}%",
+                    "total_job_cards": len(set(task['Job_Card_ID'] for task in optimized_schedule_json)),
+                    "technicians_used": len(set(task['Technician_Name'] for task in optimized_schedule_json))
+                },
+                "backlog": backlog,
+                "workload_summary": workload_summary
             }
         else:
             backlog = optimizer.create_backlog(scheduled_task_ids)
             response_data = {
                 "status": "warning",
-                "optimized_schedule": [],
+                "message": "No tasks could be scheduled.",
+                "optimized_schedule": [],  # Empty JSON array instead of CSV
                 "summary": {
                     "total_tasks": len(optimizer.tasks),
                     "scheduled_tasks": 0,
                     "backlog_tasks": len(backlog),
                     "success_rate": "0%",
-                    "data_source": "PostgreSQL + Multiple Job Cards"
+                    "total_job_cards": 0,
+                    "technicians_used": 0
                 },
-                "backlog": backlog
+                "backlog": backlog,
+                "workload_summary": {}
             }
         
         return response_data
@@ -1060,5 +965,5 @@ async def schedule_jobs(payload: JobPayload):
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 if __name__ == "__main__":
-    print("🚀 Starting FastAPI server with PostgreSQL integration and ALL constraints...")
-    uvicorn.run("main3:app", host="127.0.0.1", port=8000, reload=True)
+    print("🚀 Starting FastAPI server...")
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

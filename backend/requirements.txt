@@ -1,8 +1,11 @@
-fastapi
-uvicorn
+# requirements.txt
 pandas
 numpy
 ortools
-psycopg2-binary
-SQLAlchemy
-python-dotenv
+fastapi
+uvicorn
+gunicorn         # For production serving
+pydantic
+asyncpg          # For async PostgreSQL connection
+google-cloud-tasks # Google Cloud Tasks client library
+python-dotenv    # To load .env file
