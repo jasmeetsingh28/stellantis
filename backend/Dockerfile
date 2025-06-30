@@ -13,7 +13,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy the application code and model artifact into the container
 COPY ./data ./data
-COPY stellantis.py app.py
+COPY config.py config.py
+COPY connect.py connect.py
+COPY main.py app.py
 
 # Expose the port the app runs on
 EXPOSE 8000
